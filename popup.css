@@ -72,6 +72,9 @@ input::placeholder { color: #8a97a5; }
 
 /* Status / errors */
 .status { margin-top: 10px; font-size: 13px; color: #5b6b7a; }
+/* TEMPORARY (28 Nov 2026): per-year timer list keeps its line
+   breaks; remove with the rest of the time display. */
+#batch-sjr-years { white-space: pre-line; }
 .status.loading { color: #D9480F; }
 .status.error {
   color: #9b1c1c;
@@ -182,6 +185,24 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 .source.jcr { background: #FFE9DE; color: #D9480F; }
 .source.sjr { background: #fdf3d7; color: #7a5b00; }
 .source.none { background: #f0f0f0; color: #5b6b7a; }
+/* Result badges: the quartile and the WoS letter read at first
+   look, like the LinkedIn mockup. Only the letter is badged;
+   the SJR score, the fallback label and the indexing text stay
+   plain next to it. */
+.rank-badge {
+  display: inline-block;
+  min-width: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  color: #fff;
+  vertical-align: middle;
+}
+.rank-badge.flame { background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55); }
+.rank-badge.wos { background: #571B1B; }
 .ghost.danger { color: #9b1c1c; border-color: #f3c2c2; }
 .ghost.danger:hover { background: #fdf0f0; }
 .ghost:disabled { opacity: 0.55; cursor: not-allowed; }

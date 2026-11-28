@@ -524,8 +524,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.8 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.8"
+  check("manifest is 0.4.9 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.9"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1361,8 +1361,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.8, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.8"
+  check("manifest is MV3, version 0.4.9, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.9"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1375,8 +1375,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.8 and has no em or en dashes",
-    readme34.indexOf("0.4.8") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.9 and has no em or en dashes",
+    readme34.indexOf("0.4.9") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1676,8 +1676,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.8",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.8");
+  check("manifest: doaj.org host permission added, version 0.4.9",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.9");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2560,6 +2560,74 @@ async function main() {
   const live43 = DATA.buildBatchLiveState({ status: "Batch stopped at 1 of 65 articles", progressPct: 2, resultsHidden: false, downloadHidden: false, mjlHidden: true, stopHidden: true, pickerHidden: true, testsetHidden: true, newBatchHidden: false, runDisabled: false, progressHidden: false, finished: false, updatedAt: new Date().toISOString() });
   check("buildBatchLiveState round-trips the stopped-state entry controls (picker hidden, new-batch shown, Run enabled)",
     live43.pickerHidden === true && live43.testsetHidden === true && live43.newBatchHidden === false && live43.runDisabled === false);
+
+  console.log("== 44. Single-lookup result badges: quartile and WoS letter read at first look (28 Nov 2026) ==");
+  // His screenshot of a 2017 lookup showed plain text rows: Q2 and
+  // W buried in the line. His words: the actual category and
+  // quartile should be highlighted similar to the LinkedIn mockup,
+  // not too much UI change, just highlight them so they are
+  // actually visible, first look. Only the letter is badged; the
+  // SJR score, the fallback label and the indexing text stay plain.
+  const popupJs44 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css44 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  function extractFn44(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  global.escapeHtml = eval("(" + extractFn44(popupJs44, "function escapeHtml(value) {") + ")");
+  global.quartileBadge = eval("(" + extractFn44(popupJs44, "function quartileBadge(q) {") + ")");
+  global.wosBadge = eval("(" + extractFn44(popupJs44, "function wosBadge(cat) {") + ")");
+  global.wosCategoryText = eval("(" + extractFn44(popupJs44, "function wosCategoryText(category) {") + ")");
+  global.wosCategoryHtml = eval("(" + extractFn44(popupJs44, "function wosCategoryHtml(category) {") + ")");
+  const rankingRows44 = eval("(" + extractFn44(popupJs44, "function rankingRows(data, rank, sjrNote, sjrDetail) {") + ")");
+  const rowVal44 = (rows, labelStart) => {
+    const row = rows.find(([k]) => k.indexOf(labelStart) === 0);
+    return row ? row[1] : null;
+  };
+  check("badge helpers and rankingRows are extractable from popup.js",
+    !!rankingRows44 && !!global.quartileBadge && !!global.wosBadge && !!global.wosCategoryHtml);
+  if (rankingRows44) {
+    // His screenshot case: 2017, SJR Q2 (SJR 1.03), WoS W.
+    const sjrRows = rankingRows44({ year: "2017" }, { source: "SJR", quartile: "Q2", sjr: "1.03", wosCategory: "W" }, null, "");
+    check("SJR quartile value is a flame badge with the score as plain text after it",
+      rowVal44(sjrRows, "SJR quartile") === '<span class="rank-badge flame">Q2</span> (SJR 1.03)');
+    check("WoS category value is a burgundy badge with the indexing text as plain text after it",
+      rowVal44(sjrRows, "WoS category") === '<span class="rank-badge wos">W</span> — SCIE, SSCI or AHCI');
+    check("HEC dash in the same result has no badge",
+      rowVal44(sjrRows, "HEC category") === "—");
+    // JCR case: the authoritative rank gets the same flame badge.
+    const jcrRows = rankingRows44({ year: "2022" }, { source: "JCR", quartile: "Q1", jif: 5.2, wosCategory: "X" }, null, "");
+    check("JCR quartile value gets the same flame badge as the SJR quartile",
+      rowVal44(jcrRows, "JCR quartile") === '<span class="rank-badge flame">Q1</span>');
+    check("WoS X value is a burgundy badge with the ESCI text after it",
+      rowVal44(jcrRows, "WoS category") === '<span class="rank-badge wos">X</span> — ESCI (Emerging)');
+    // No data anywhere: no badge on an empty value.
+    const noneRows = rankingRows44({ year: "2017" }, { source: "none" }, null, "");
+    check("no JCR data and no SJR data render as plain text with no badge",
+      rowVal44(noneRows, "JCR quartile") === "No JCR data for this year"
+      && rowVal44(noneRows, "SJR quartile") === "No SJR data for this year"
+      && noneRows.every(([, v]) => v.indexOf("rank-badge") === -1));
+    check("quartiles stored without the Q prefix still badge as Q2, empty stays empty",
+      global.quartileBadge("2") === '<span class="rank-badge flame">Q2</span>'
+      && global.quartileBadge("") === "");
+    check("wosCategoryHtml badges only a real W/X letter and stays empty otherwise",
+      global.wosCategoryHtml("W") === '<span class="rank-badge wos">W</span> — SCIE, SSCI or AHCI'
+      && global.wosCategoryHtml("X") === '<span class="rank-badge wos">X</span> — ESCI (Emerging)'
+      && global.wosCategoryHtml("") === "" && global.wosCategoryHtml("Z") === "");
+  }
+  check("CSS: flame badge uses the extension flame gradient, WoS badge uses burgundy",
+    css44.indexOf(".rank-badge.flame { background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55); }") !== -1
+    && css44.indexOf(".rank-badge.wos { background: #571B1B; }") !== -1);
+  check("panel: the live WoS update writes the badged HTML, not plain text",
+    popupJs44.indexOf("ddNow.innerHTML = wosCategoryHtml(res.category);") !== -1
+    && popupJs44.indexOf("ddNow.textContent = wosCategoryText(res.category);") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

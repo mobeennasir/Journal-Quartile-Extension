@@ -358,6 +358,21 @@ function normaliseOpenAlex(work) {
 // sjrDetail is the worker's short failure reason (wrong-year,
 // bot check, timeout, ...): shown in brackets after the blocked
 // line, so a failed auto-fetch names its cause.
+// Result badges: the quartile and the WoS letter read at first
+// look, like the LinkedIn mockup. Only the letter is badged;
+// the SJR score, the fallback label and the indexing explanation
+// stay as plain text next to it. An empty value gets no badge.
+function quartileBadge(q) {
+  const v = String(q || "").trim();
+  if (!v) return "";
+  return `<span class="rank-badge flame">${escapeHtml("Q" + v.replace(/^Q/, ""))}</span>`;
+}
+function wosBadge(cat) {
+  const v = String(cat || "").trim();
+  if (!v) return "";
+  return `<span class="rank-badge wos">${escapeHtml(v)}</span>`;
+}
+
 function rankingRows(data, rank, sjrNote, sjrDetail) {
   const year = data.year || "";
   const rows = [];
@@ -367,18 +382,18 @@ function rankingRows(data, rank, sjrNote, sjrDetail) {
   // though the parsers already constrain quartile/JIF/category:
   // these rows come from files the user imports (JCR/SJR/MJL),
   // so a hostile cell must never become live HTML.
-  const q = rank ? escapeHtml(rank.quartile || "") : "";
   const jif = (rank && rank.jif !== null && rank.jif !== undefined) ? escapeHtml(String(rank.jif)) : "—";
   const sjr = (rank && rank.sjr !== null && rank.sjr !== undefined) ? escapeHtml(String(rank.sjr)) : null;
-  const wosText = wos ? escapeHtml(wos) + (wos === "W" ? " — SCIE, SSCI or AHCI" : " — ESCI (Emerging)") : "";
+  const wosText = wos ? wosBadge(wos) + (wos === "W" ? " — SCIE, SSCI or AHCI" : " — ESCI (Emerging)") : "";
   if (rank && rank.source === "JCR") {
-    rows.push(["JCR quartile (" + year + ")", q ? "Q" + q.replace(/^Q/, "") : "—"]);
+    rows.push(["JCR quartile (" + year + ")", rank.quartile ? quartileBadge(rank.quartile) : "—"]);
     rows.push(["Impact Factor — JCR (" + year + ")", jif]);
   } else if (rank && rank.source === "SJR") {
     rows.push(["JCR quartile (" + year + ")", "No JCR data for this year"]);
     rows.push(["Impact Factor — JCR (" + year + ")", "No JCR data for this year"]);
+    const sjrQ = quartileBadge(rank.quartile);
     rows.push(["SJR quartile — fallback, NOT JCR (" + year + ")",
-      escapeHtml(rank.quartile || "") + (sjr !== null ? " (SJR " + sjr + ")" : "")]);
+      (sjrQ || escapeHtml(rank.quartile || "")) + (sjr !== null ? " (SJR " + sjr + ")" : "")]);
     // Per-year store, stated plainly: this year's SJR data is
     // saved in the DB, so the lookup used it with no re-import.
     rows.push(["SJR data", "Saved for " + year]);
@@ -568,6 +583,15 @@ function wosCategoryText(category) {
     : category === "X" ? "X — ESCI (Emerging)" : "";
 }
 
+// Same text as wosCategoryText, but the W/X letter rides in a
+// burgundy badge so it reads at first look. Only a real letter
+// is badged; anything else stays plain text.
+function wosCategoryHtml(category) {
+  const text = wosCategoryText(category);
+  if (!text) return "";
+  return wosBadge(category) + text.slice(1);
+}
+
 async function updateWosCategory(data, rank) {
   if (!data || !data.issns || !data.issns.length) return;
   if (rank && rank.wosCategory) return; // already known from JCR / MJL import
@@ -579,7 +603,7 @@ async function updateWosCategory(data, rank) {
     // Saved by the worker as it fetched (the single save point),
     // so the next lookup for this journal reads it from the
     // store with no tab opened.
-    if (ddNow) ddNow.textContent = wosCategoryText(res.category);
+    if (ddNow) ddNow.innerHTML = wosCategoryHtml(res.category);
     if (lastShown && lastShown.data === data) lastShown.rank.wosCategory = res.category;
     refreshImportStatus();
     return;
