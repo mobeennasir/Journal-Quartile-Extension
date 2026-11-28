@@ -33,6 +33,7 @@ const manualDoiEl = document.getElementById("manual-doi");
 const manualIssnEl = document.getElementById("manual-issn");
 const lookupManualBtn = document.getElementById("lookup-manual");
 const batchFileEl = document.getElementById("batch-file");
+const batchFileControlsEl = document.getElementById("batch-file-controls");
 const batchFileNameEl = document.getElementById("batch-file-name");
 const batchRunBtn = document.getElementById("batch-run");
 const batchTestsetBtn = document.getElementById("batch-testset");
@@ -70,7 +71,7 @@ const mjlFetchBtn = document.getElementById("mjl-fetch");
 const batchMjlBtn = document.getElementById("batch-mjl");
 const batchMjlNoteEl = document.getElementById("batch-mjl-note");
 const batchStopBtn = document.getElementById("batch-stop");
-const batchResumeBtn = document.getElementById("batch-resume");
+const batchNewBtn = document.getElementById("batch-new");
 
 // Last article shown, for the "Get WoS category (free)" retry.
 let lastShown = null;
@@ -1477,6 +1478,15 @@ function clearBatchState() {
 // so the download is shown, labelled partial in the status.
 let batchStopRequested = false;
 let pendingBatchState = null;
+// Batch entry state (28 Nov 2026): whether a batch loop is
+// running, and whether the user asked to start a new batch
+// instead of resuming the saved one. updateBatchEntryVisibility
+// below is the only place that shows or hides the picker,
+// the test-set button, the new-batch control, and the Run
+// button's disabled state — see DATA.batchEntryState.
+let batchRunning = false;
+let batchNewMode = false;
+let batchNewFileChosen = false;
 
 function offerBatchResume(saved) {
   const next = DATA.batchResumePoint(saved);
@@ -1484,10 +1494,8 @@ function offerBatchResume(saved) {
   pendingBatchState = saved;
   batchFileRows = saved.rows;
   if (batchFileNameEl) batchFileNameEl.textContent = "Saved batch: " + saved.rows.length + " articles.";
-  batchRunBtn.disabled = false;
   batchStatusEl.textContent = `Batch stopped at ${next} of ${saved.rows.length} articles. Resume to continue from where it stopped.`;
-  if (batchResumeBtn) batchResumeBtn.hidden = false;
-  updateBatchRunButton();
+  updateBatchEntryVisibility();
   return true;
 }
 
@@ -1503,14 +1511,13 @@ function savedBatchResumeArgs() {
 }
 
 // Resume the saved batch for the currently loaded rows, if
-// there is one. Shared by the Resume button, the Run button
-// and the test-set button (28 Nov 2026: the Run button used
-// to restart from article 1 even with a saved batch of 65
-// articles on screen). Returns true when it resumed.
+// there is one. Shared by the Run button and the test-set
+// button (28 Nov 2026: the Run button used to restart from
+// article 1 even with a saved batch of 65 articles on
+// screen). Returns true when it resumed.
 async function resumeSavedBatch() {
   const args = savedBatchResumeArgs();
   if (!args) return false;
-  if (batchResumeBtn) batchResumeBtn.hidden = true;
   pendingBatchState = null;
   batchStatusEl.textContent = `Resuming batch at article ${args.startIndex + 1} of ${args.saved.rows.length}…`;
   await runBatch(args.saved.rows, { startIndex: args.startIndex, existingResults: args.existingResults, elapsedMs: args.saved.elapsedMs || 0 });
@@ -1521,17 +1528,61 @@ async function resumeSavedBatch() {
 // will resume a saved batch it reads as a resume, with the
 // article it continues from; only a genuine fresh start reads
 // as upload/check-all. A button label must always name the
-// action it will actually take.
+// action it will actually take. While the user is picking a
+// new file instead of resuming, the Run button will upload
+// the new file, so it reads as a fresh start even though a
+// saved batch still waits.
 function updateBatchRunButton() {
   if (!batchRunBtn) return;
-  const args = savedBatchResumeArgs();
+  const args = batchNewMode ? null : savedBatchResumeArgs();
   batchRunBtn.textContent = args
     ? `Resume batch, from article ${args.startIndex + 1} of ${args.saved.rows.length}`
     : "Upload and check all articles";
 }
-if (batchResumeBtn) {
-  batchResumeBtn.addEventListener("click", async () => {
-    await resumeSavedBatch();
+
+// The single owner of the batch entry controls (28 Nov 2026):
+// the Run button is the ONLY resume control — the separate
+// "Resume batch" button is gone, it used to show next to a
+// Run button that already read as a resume. The file picker
+// and the test-set button hide completely once a batch has
+// started (running, or stopped with a resume waiting), and
+// come back only for a fresh start, after a batch finishes,
+// or in new-batch mode. Run stays disabled until a file is
+// chosen. Called after every state change; the rule itself
+// lives in DATA.batchEntryState (jcr.js) and is unit-tested.
+function updateBatchEntryVisibility() {
+  const args = savedBatchResumeArgs();
+  const state = DATA.batchEntryState({
+    running: batchRunning,
+    hasResume: !!args,
+    newMode: batchNewMode,
+    hasRows: !!(batchFileRows && batchFileRows.length),
+    newFileChosen: batchNewFileChosen,
+  });
+  if (batchFileControlsEl) batchFileControlsEl.hidden = state.pickerHidden;
+  if (batchTestsetBtn) {
+    batchTestsetBtn.hidden = state.testsetHidden;
+    batchTestsetBtn.disabled = batchRunning;
+  }
+  if (batchNewBtn) batchNewBtn.hidden = state.newBatchHidden;
+  if (batchRunBtn) batchRunBtn.disabled = state.runDisabled;
+  updateBatchRunButton();
+}
+
+// "Start a new batch instead": on a stopped batch, reveal the
+// file picker (and the test-set button) so the user can pick
+// a new file and start over. The saved batch stays available
+// until the new file replaces it: picking the same file
+// again restores the resume offer, picking a different valid
+// file clears it. The picker input is cleared first, so
+// picking the same file again still fires a change event.
+if (batchNewBtn) {
+  batchNewBtn.addEventListener("click", () => {
+    batchNewMode = true;
+    batchNewFileChosen = false;
+    if (batchFileEl) batchFileEl.value = "";
+    if (batchFileNameEl) batchFileNameEl.textContent = "No file chosen.";
+    updateBatchEntryVisibility();
   });
 }
 if (batchStopBtn) {
@@ -1557,7 +1608,6 @@ let batchFileRows = null;
 batchFileEl.addEventListener("change", async () => {
   const file = batchFileEl.files && batchFileEl.files[0];
   batchFileNameEl.textContent = file ? file.name : "No file chosen.";
-  batchRunBtn.disabled = !file;
   // The saved batch survives until a valid file replaces it:
   // a wrong file, a read error, clearing the picker, or a
   // file with no usable rows must NOT wipe the resume point
@@ -1567,14 +1617,12 @@ batchFileEl.addEventListener("change", async () => {
   // says so.
   const previousSaved = pendingBatchState;
   batchFileRows = null;
-  if (batchResumeBtn) batchResumeBtn.hidden = true;
-  if (!file) { updateBatchRunButton(); return; }
+  if (!file) { updateBatchEntryVisibility(); return; }
   const typeError = wrongTypeMessage(file, ARTICLE_FILE_TYPES, "the article list");
   if (typeError) {
     batchStatusEl.textContent = typeError;
     batchStatusEl.classList.add("error");
-    batchRunBtn.disabled = true;
-    updateBatchRunButton();
+    updateBatchEntryVisibility();
     return;
   }
   try {
@@ -1582,14 +1630,20 @@ batchFileEl.addEventListener("change", async () => {
     const parsed = DATA.parseArticleListText(text);
     batchFileRows = parsed.rows;
     if (parsed.rows.length && previousSaved && DATA.batchRowsMatch(previousSaved.rows, parsed.rows)) {
+      // Re-picking the saved batch's file restores the resume:
+      // new-batch mode ends, the Run button goes back to the
+      // resume label, and the picker hides again.
       pendingBatchState = previousSaved;
-      if (batchResumeBtn) batchResumeBtn.hidden = false;
+      batchNewMode = false;
+      batchNewFileChosen = false;
       const next = DATA.batchResumePoint(previousSaved);
       batchStatusEl.textContent = `${parsed.rows.length} article(s) in ${file.name}. Saved batch matches this file — press “Resume batch, from article ${next + 1} of ${parsed.rows.length}” to continue.`;
     } else if (parsed.rows.length) {
       // A valid file replaces the saved batch; a file with no
       // usable rows leaves it alone (see the note above).
       pendingBatchState = null;
+      batchNewMode = false;
+      batchNewFileChosen = true;
       if (previousSaved) {
         clearBatchState();
         batchStatusEl.textContent = `${parsed.rows.length} article(s) in ${file.name}. Different file from the saved batch — starting fresh. Press “Upload and check all articles”.`;
@@ -1600,11 +1654,11 @@ batchFileEl.addEventListener("change", async () => {
       batchStatusEl.textContent = `No articles found in ${file.name}. ${parsed.warnings.join(" ")} Check the columns: title, journal, year, DOI.`;
     }
     batchStatusEl.classList.toggle("error", !parsed.rows.length);
-    updateBatchRunButton();
+    updateBatchEntryVisibility();
   } catch (err) {
     batchStatusEl.textContent = `Could not read ${file.name}: ${err.message}`;
     batchStatusEl.classList.add("error");
-    updateBatchRunButton();
+    updateBatchEntryVisibility();
   }
 });
 
@@ -1663,7 +1717,9 @@ async function runBatch(rows, opts) {
   // a resume keeps it until this run finishes or stops again.
   if (!resuming) clearBatchState();
   pendingBatchState = null;
-  if (batchResumeBtn) batchResumeBtn.hidden = true;
+  batchRunning = true;
+  batchNewMode = false;
+  batchNewFileChosen = false;
   batchStopRequested = false;
   if (batchStopBtn) { batchStopBtn.hidden = false; batchStopBtn.disabled = false; batchStopBtn.textContent = "Stop batch"; }
   // No per-row table in the panel: during a batch the panel shows
@@ -1678,8 +1734,7 @@ async function runBatch(rows, opts) {
   if (batchMjlBtn) batchMjlBtn.hidden = true;
   if (batchMjlNoteEl) batchMjlNoteEl.textContent = "";
   if (batchSjrStatusEl) batchSjrStatusEl.textContent = "";
-  batchRunBtn.disabled = true;
-  batchTestsetBtn.disabled = true;
+  updateBatchEntryVisibility();
   let resolvedDoi = 0, found = 0;
   const seenDois = new Map(); // DOI -> first row number (Scholar lists some works twice)
   // On resume, rebuild the duplicate map from the rows already
@@ -1822,8 +1877,11 @@ async function runBatch(rows, opts) {
   }
     finished = true;
   } finally {
-    batchRunBtn.disabled = false;
-    batchTestsetBtn.disabled = false;
+    // The batch is still "running" through the WoS pass in the
+    // stopped/finished branches below, so the entry controls
+    // stay hidden and Run stays disabled until the branch ends
+    // and sets batchRunning = false.
+    updateBatchEntryVisibility();
   }
   if (!finished) {
     // The loop stopped early (unexpected error outside a row):
@@ -1831,6 +1889,7 @@ async function runBatch(rows, opts) {
     // The rows already checked are still saved: offer the
     // resume again, or the Run button would restart from
     // article 1 and wipe them (28 Nov 2026).
+    batchRunning = false;
     setBatchStatus("Batch stopped early — results are incomplete, download is hidden.");
     saveBatchLiveState(true);
     sendSweepTabs();
@@ -1840,7 +1899,7 @@ async function runBatch(rows, opts) {
         if (saved) offerBatchResume(saved);
       });
     }
-    updateBatchRunButton();
+    updateBatchEntryVisibility();
     return;
   }
   if (stopped) {
@@ -1880,14 +1939,13 @@ async function runBatch(rows, opts) {
     saveBatchLiveState(true);
     sendSweepTabs();
     pendingBatchState = { rows: rows, results: batchResults.slice(), nextIndex: batchResults.length, elapsedMs: batchElapsedMs(), savedAt: new Date().toISOString() };
-    if (batchResumeBtn) batchResumeBtn.hidden = false;
-    updateBatchRunButton();
+    batchRunning = false;
+    updateBatchEntryVisibility();
     saveBatchLiveState(true);
     return;
   }
   // Finished: no resume state to keep.
   clearBatchState();
-  updateBatchRunButton();
   if (batchStopBtn) batchStopBtn.hidden = true;
   batchResultsEl.hidden = false;
   // The button stays hidden while the automatic WoS pass runs
@@ -1923,6 +1981,10 @@ async function runBatch(rows, opts) {
   batchProgressBarEl.style.width = "100%";
   batchDownloadBtn.hidden = false;
   updateBatchMjlButton();
+  // The batch is done: the picker and the test-set button come
+  // back, and Run is enabled again for the loaded file.
+  batchRunning = false;
+  updateBatchEntryVisibility();
   // One plain completion line (28 Nov 2026, user's word):
   // how many articles, in how much time. This is the only
   // time shown anywhere in the panel.
@@ -1958,7 +2020,10 @@ function buildCurrentBatchLiveState(finished) {
     downloadHidden: batchDownloadBtn ? !!batchDownloadBtn.hidden : true,
     mjlHidden: batchMjlBtn ? !!batchMjlBtn.hidden : true,
     stopHidden: batchStopBtn ? !!batchStopBtn.hidden : true,
-    resumeHidden: batchResumeBtn ? !!batchResumeBtn.hidden : true,
+    pickerHidden: batchFileControlsEl ? !!batchFileControlsEl.hidden : true,
+    testsetHidden: batchTestsetBtn ? !!batchTestsetBtn.hidden : true,
+    newBatchHidden: batchNewBtn ? !!batchNewBtn.hidden : true,
+    runDisabled: batchRunBtn ? !!batchRunBtn.disabled : true,
     progressHidden: batchProgressEl ? !!batchProgressEl.hidden : true,
     finished: !!finished,
   });
@@ -1987,7 +2052,10 @@ function renderBatchLiveState(state) {
   if (batchDownloadBtn) batchDownloadBtn.hidden = !!state.downloadHidden;
   if (batchMjlBtn) batchMjlBtn.hidden = !!state.mjlHidden;
   if (batchStopBtn) batchStopBtn.hidden = !!state.stopHidden;
-  if (batchResumeBtn) batchResumeBtn.hidden = !!state.resumeHidden;
+  if (batchFileControlsEl) batchFileControlsEl.hidden = !!state.pickerHidden;
+  if (batchTestsetBtn) batchTestsetBtn.hidden = !!state.testsetHidden;
+  if (batchNewBtn) batchNewBtn.hidden = !!state.newBatchHidden;
+  if (batchRunBtn) batchRunBtn.disabled = !!state.runDisabled;
   if (batchProgressEl) batchProgressEl.hidden = !!state.progressHidden;
 }
 
@@ -2073,7 +2141,9 @@ batchTestsetBtn.addEventListener("click", async () => {
     });
     batchStatusEl.textContent = `Naqqash test set loaded: ${parsed.rows.length} rows, ${unique.length} unique by title. Running now.`;
     batchFileRows = unique;
-    updateBatchRunButton();
+    batchNewMode = false;
+    batchNewFileChosen = false;
+    updateBatchEntryVisibility();
     // A saved batch of this test set resumes instead of
     // restarting from article 1 (28 Nov 2026).
     if (await resumeSavedBatch()) return;

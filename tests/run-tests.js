@@ -524,8 +524,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.7 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.7"
+  check("manifest is 0.4.8 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.8"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -857,7 +857,8 @@ async function main() {
     && runBatchSrc.indexOf("batchDownloadBtn.hidden = false") > runBatchSrc.indexOf("if (!finished)"));
   check("runBatch re-enables the run buttons in a finally, so a stopped batch does not strand them disabled",
     runBatchSrc.indexOf("} finally {") !== -1
-    && runBatchSrc.indexOf("batchRunBtn.disabled = false") !== -1);
+    && runBatchSrc.indexOf("updateBatchEntryVisibility();") !== -1
+    && runBatchSrc.indexOf("batchRunning = false;") !== -1);
   check("runBatch on an early stop says the results are incomplete and the download is hidden",
     runBatchSrc.indexOf("Batch stopped early") !== -1);
   check("download click still guards against an empty batch (no partial CSV from a single lookup)",
@@ -1340,7 +1341,8 @@ async function main() {
     popupJs34.indexOf("if (batchStopRequested) { stopped = true; break; }") !== -1);
   check("a stopped batch shows the download and offers resume",
     popupJs34.indexOf("Batch stopped at ${batchResults.length} of ${rows.length} articles") !== -1
-    && popupJs34.indexOf("if (batchResumeBtn) batchResumeBtn.hidden = false;") !== -1);
+    && popupJs34.indexOf("pendingBatchState = { rows: rows, results: batchResults.slice(), nextIndex: batchResults.length") !== -1
+    && popupJs34.indexOf("function updateBatchEntryVisibility()") !== -1);
   check("a finished batch clears the saved resume state",
     popupJs34.indexOf("// Finished: no resume state to keep.") !== -1
     && popupJs34.indexOf("clearBatchState();") !== -1);
@@ -1348,8 +1350,9 @@ async function main() {
     popupJs34.indexOf("DATA.batchRowsMatch(previousSaved.rows, parsed.rows)") !== -1
     && popupJs34.indexOf("Different file from the saved batch — starting fresh.") !== -1);
   const panel34 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
-  check("Stop and Resume buttons exist in the panel",
-    panel34.indexOf('id="batch-stop"') !== -1 && panel34.indexOf('id="batch-resume"') !== -1);
+  check("Stop button exists in the panel; the separate Resume button is gone (Run is the only resume control, 28 Nov 2026)",
+    panel34.indexOf('id="batch-stop"') !== -1 && panel34.indexOf('id="batch-resume"') === -1
+    && panel34.indexOf('id="batch-new"') !== -1 && panel34.indexOf("Start a new batch instead") !== -1);
   check("panel footer names the owner",
     panel34.indexOf("Built by Mobeen Nasir") !== -1);
   check("panel has no inline scripts or event handlers",
@@ -1358,8 +1361,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.7, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.7"
+  check("manifest is MV3, version 0.4.8, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.8"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1372,8 +1375,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.7 and has no em or en dashes",
-    readme34.indexOf("0.4.7") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.8 and has no em or en dashes",
+    readme34.indexOf("0.4.8") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1673,8 +1676,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.7",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.7");
+  check("manifest: doaj.org host permission added, version 0.4.8",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.8");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -1753,10 +1756,10 @@ async function main() {
   // (4) Full-tab batch progress: the batch owner publishes a
   // small live state; any other page renders it on open and
   // on change.
-  const live37 = DATA.buildBatchLiveState({ status: "12 of 65 articles done", sjrTag: "SJR 2017 saved, 41,551 rows", progressPct: 18, resultsHidden: true, downloadHidden: true, mjlHidden: true, stopHidden: false, resumeHidden: true, progressHidden: false, finished: false, updatedAt: new Date().toISOString() });
+  const live37 = DATA.buildBatchLiveState({ status: "12 of 65 articles done", sjrTag: "SJR 2017 saved, 41,551 rows", progressPct: 18, resultsHidden: true, downloadHidden: true, mjlHidden: true, stopHidden: false, pickerHidden: true, testsetHidden: true, newBatchHidden: true, runDisabled: true, progressHidden: false, finished: false, updatedAt: new Date().toISOString() });
   check("buildBatchLiveState round-trips status, SJR tag, progress, and every button state",
     live37.status === "12 of 65 articles done" && live37.sjrTag === "SJR 2017 saved, 41,551 rows" && live37.progressPct === 18
-    && live37.downloadHidden === true && live37.stopHidden === false && live37.finished === false && !!live37.updatedAt);
+    && live37.downloadHidden === true && live37.stopHidden === false && live37.pickerHidden === true && live37.testsetHidden === true && live37.runDisabled === true && live37.finished === false && !!live37.updatedAt);
   check("batchLiveStateIsFresh: fresh now, stale after 25 hours",
     DATA.batchLiveStateIsFresh(live37, Date.now()) === true
     && DATA.batchLiveStateIsFresh(live37, Date.now() + 25 * 60 * 60 * 1000) === false);
@@ -2489,6 +2492,74 @@ async function main() {
     && popupJs42.indexOf("elapsedMs: elapsedMs || 0") !== -1
     && popupJs42.indexOf("elapsedMs: args.saved.elapsedMs || 0") !== -1
     && popupJs42.indexOf("const batchElapsedBaseMs = (opts && opts.elapsedMs) || 0;") !== -1);
+
+  console.log("== 43. Batch entry controls: one resume control, picker hidden mid-batch, new-batch mode (28 Nov 2026) ==");
+  // The user stopped a batch at 1 of 65 and the panel showed
+  // TWO resume buttons (the Run button reading "Resume batch,
+  // from article 2 of 65" plus a separate "Resume batch"
+  // button) next to a pointless "Choose Excel / CSV" picker
+  // and the test-set button. His words: the upload button at
+  // this stage is pointless, it should hide completely once
+  // a batch is started, and stay not clickable unless a new
+  // file is selected during resume or during fresh start.
+  // The rule lives in DATA.batchEntryState (jcr.js); the panel
+  // applies it through updateBatchEntryVisibility (popup.js),
+  // the only place that shows or hides these controls.
+  const stopped43 = DATA.batchEntryState({ running: false, hasResume: true, newMode: false, hasRows: true, newFileChosen: false });
+  check("batchEntryState: stopped with a resume waiting hides the picker and test-set, shows new-batch, Run enabled as resume",
+    eq(stopped43, { pickerHidden: true, testsetHidden: true, newBatchHidden: false, runDisabled: false, runMode: "resume" }), JSON.stringify(stopped43));
+  check("batchEntryState: while running, picker and test-set and new-batch all hide and Run is disabled",
+    eq(DATA.batchEntryState({ running: true, hasResume: true, newMode: false, hasRows: true, newFileChosen: false }),
+      { pickerHidden: true, testsetHidden: true, newBatchHidden: true, runDisabled: true, runMode: "resume" }));
+  check("batchEntryState: fresh state with no file shows the picker and test-set, Run disabled",
+    eq(DATA.batchEntryState({ running: false, hasResume: false, newMode: false, hasRows: false, newFileChosen: false }),
+      { pickerHidden: false, testsetHidden: false, newBatchHidden: true, runDisabled: true, runMode: "fresh" }));
+  check("batchEntryState: file loaded, not started — picker shown, Run enabled as a fresh start",
+    eq(DATA.batchEntryState({ running: false, hasResume: false, newMode: false, hasRows: true, newFileChosen: false }),
+      { pickerHidden: false, testsetHidden: false, newBatchHidden: true, runDisabled: false, runMode: "fresh" }));
+  check("batchEntryState: after a batch finishes (rows loaded, no resume) the picker is back and Run is enabled",
+    eq(DATA.batchEntryState({ running: false, hasResume: false, newMode: false, hasRows: true, newFileChosen: true }),
+      { pickerHidden: false, testsetHidden: false, newBatchHidden: true, runDisabled: false, runMode: "fresh" }));
+  check("batchEntryState: new-batch mode shows the picker, Run disabled until a new file is chosen",
+    eq(DATA.batchEntryState({ running: false, hasResume: true, newMode: true, hasRows: true, newFileChosen: false }),
+      { pickerHidden: false, testsetHidden: false, newBatchHidden: true, runDisabled: true, runMode: "fresh" }));
+  check("batchEntryState: new-batch mode with a new file chosen enables Run as a fresh start",
+    eq(DATA.batchEntryState({ running: false, hasResume: true, newMode: true, hasRows: true, newFileChosen: true }),
+      { pickerHidden: false, testsetHidden: false, newBatchHidden: true, runDisabled: false, runMode: "fresh" }));
+  // Wiring in the panel (source checks, same pattern as section 35).
+  const popupJs43 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const panel43 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  const jcrJs43 = fs.readFileSync(path.join(DIR, "..", "jcr.js"), "utf8");
+  check("no separate resume button survives anywhere: no batch-resume element, no batchResumeBtn reference, no resumeHidden field",
+    panel43.indexOf('id="batch-resume"') === -1 && popupJs43.indexOf("batchResumeBtn") === -1
+    && popupJs43.indexOf("batch-resume") === -1 && jcrJs43.indexOf("resumeHidden") === -1);
+  check("panel HTML: picker row has an id to hide, and the new-batch control exists",
+    panel43.indexOf('id="batch-file-controls"') !== -1
+    && panel43.indexOf('id="batch-new"') !== -1 && panel43.indexOf("Start a new batch instead") !== -1);
+  check("panel: updateBatchEntryVisibility is the single owner of the entry controls and runs on every state change",
+    popupJs43.indexOf("function updateBatchEntryVisibility()") !== -1
+    && popupJs43.indexOf("if (batchFileControlsEl) batchFileControlsEl.hidden = state.pickerHidden;") !== -1
+    && popupJs43.indexOf("if (batchNewBtn) batchNewBtn.hidden = state.newBatchHidden;") !== -1
+    && (popupJs43.match(/updateBatchEntryVisibility\(\);/g) || []).length >= 10);
+  check("panel: runBatch sets batchRunning at the start and clears it in the stopped, finished, and early-stop paths",
+    popupJs43.indexOf("batchRunning = true;") !== -1
+    && (popupJs43.match(/batchRunning = false;/g) || []).length >= 3);
+  check("panel: in new-batch mode the Run button reads as a fresh start, not a resume",
+    popupJs43.indexOf("const args = batchNewMode ? null : savedBatchResumeArgs();") !== -1);
+  check("panel: re-picking the saved batch's file restores the resume and ends new-batch mode",
+    popupJs43.indexOf("pendingBatchState = previousSaved;") !== -1
+    && popupJs43.indexOf("batchNewMode = false;\n      batchNewFileChosen = false;\n      const next = DATA.batchResumePoint(previousSaved);") !== -1);
+  check("panel: the new-batch control clears the picker input so re-picking the same file fires a change",
+    popupJs43.indexOf('if (batchFileEl) batchFileEl.value = "";') !== -1
+    && popupJs43.indexOf("batchNewMode = true;") !== -1);
+  check("panel: the shared live state carries the entry controls so the full tab mirrors them",
+    popupJs43.indexOf("pickerHidden: batchFileControlsEl ? !!batchFileControlsEl.hidden : true,") !== -1
+    && popupJs43.indexOf("if (batchFileControlsEl) batchFileControlsEl.hidden = !!state.pickerHidden;") !== -1
+    && popupJs43.indexOf("if (batchNewBtn) batchNewBtn.hidden = !!state.newBatchHidden;") !== -1
+    && popupJs43.indexOf("if (batchRunBtn) batchRunBtn.disabled = !!state.runDisabled;") !== -1);
+  const live43 = DATA.buildBatchLiveState({ status: "Batch stopped at 1 of 65 articles", progressPct: 2, resultsHidden: false, downloadHidden: false, mjlHidden: true, stopHidden: true, pickerHidden: true, testsetHidden: true, newBatchHidden: false, runDisabled: false, progressHidden: false, finished: false, updatedAt: new Date().toISOString() });
+  check("buildBatchLiveState round-trips the stopped-state entry controls (picker hidden, new-batch shown, Run enabled)",
+    live43.pickerHidden === true && live43.testsetHidden === true && live43.newBatchHidden === false && live43.runDisabled === false);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

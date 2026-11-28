@@ -66,7 +66,7 @@
     <section aria-labelledby="batch-heading">
       <h2 id="batch-heading">Upload a list (Excel / CSV)</h2>
       <p class="section-desc">One article per row. Columns: title, journal, year, DOI, ISSN.</p>
-      <div class="batch-controls">
+      <div class="batch-controls" id="batch-file-controls">
         <label class="file-label" for="batch-file">Choose Excel / CSV</label>
         <input id="batch-file" type="file" accept=".csv,.xlsx,.xls" hidden>
         <span id="batch-file-name" class="file-name">No file chosen.</span>
@@ -75,7 +75,7 @@
         <button id="batch-run" type="button" class="primary" disabled>Upload and check all articles</button>
         <button id="batch-testset" type="button" class="ghost">Use the Naqqash test set (67 articles)</button>
         <button id="batch-stop" type="button" class="ghost" hidden>Stop batch</button>
-        <button id="batch-resume" type="button" class="primary" hidden>Resume batch</button>
+        <button id="batch-new" type="button" class="ghost" hidden>Start a new batch instead</button>
       </div>
       <p id="batch-status" class="status" aria-live="polite"></p>
       <p id="batch-sjr-status" class="status" aria-live="polite"></p>

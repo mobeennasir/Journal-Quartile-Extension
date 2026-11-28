@@ -1551,6 +1551,34 @@
     return { rank: rank, sjrState: sjrState };
   }
 
+  // ---------- Batch entry controls (28 Nov 2026) ----------
+  // One rule for which batch controls show, so the panel can
+  // never show two ways to resume or a file picker mid-batch.
+  // The Run button is the only resume control (it reads
+  // "Resume batch, from article X of N" when a saved batch is
+  // waiting); the file picker and the test-set button hide
+  // completely once a batch has started, and come back only
+  // for a fresh start, after a batch finishes, or when the
+  // user taps "Start a new batch instead" on a stopped batch.
+  // While a batch runs, nothing but Stop shows. Run stays
+  // disabled until a file is chosen (fresh start) or a new
+  // file is chosen (new-batch mode).
+  function batchEntryState(opts) {
+    const running = !!(opts && opts.running);
+    const hasResume = !!(opts && opts.hasResume);
+    const newMode = !!(opts && opts.newMode);
+    const hasRows = !!(opts && opts.hasRows);
+    const newFileChosen = !!(opts && opts.newFileChosen);
+    const picking = !running && (!hasResume || newMode);
+    return {
+      pickerHidden: !picking,
+      testsetHidden: !picking,
+      newBatchHidden: running || !hasResume || newMode,
+      runDisabled: running || (newMode ? !newFileChosen : (!hasRows && !hasResume)),
+      runMode: (!newMode && hasResume) ? "resume" : "fresh",
+    };
+  }
+
   // ---------- Batch live state (28 Nov 2026) ----------
   // The side panel and the full tab are two pages: batch progress
   // used to live only in the panel page's memory, so the full tab
@@ -1567,7 +1595,10 @@
       downloadHidden: !!fields.downloadHidden,
       mjlHidden: !!fields.mjlHidden,
       stopHidden: !!fields.stopHidden,
-      resumeHidden: !!fields.resumeHidden,
+      pickerHidden: !!fields.pickerHidden,
+      testsetHidden: !!fields.testsetHidden,
+      newBatchHidden: !!fields.newBatchHidden,
+      runDisabled: !!fields.runDisabled,
       progressHidden: !!fields.progressHidden,
       finished: !!fields.finished,
       updatedAt: fields.updatedAt || new Date().toISOString(),
@@ -1602,7 +1633,7 @@
     sjrFileYear: sjrFileYear, sjrFilesCoverYear: sjrFilesCoverYear,
     mjlStatusText: mjlStatusText, hecStatusText: hecStatusText, savedSjrYears: savedSjrYears, sjrStatusText: sjrStatusText,
     wosProgressText: wosProgressText, wosPassText: wosPassText, batchRowsNeedingWosCheck: batchRowsNeedingWosCheck, mjlRecheckNoteText: mjlRecheckNoteText, resolveBatchSjrRank: resolveBatchSjrRank,
-    buildBatchLiveState: buildBatchLiveState, batchLiveStateIsFresh: batchLiveStateIsFresh,
+    buildBatchLiveState: buildBatchLiveState, batchLiveStateIsFresh: batchLiveStateIsFresh, batchEntryState: batchEntryState,
   };
 
   if (typeof module !== "undefined" && module.exports) {
