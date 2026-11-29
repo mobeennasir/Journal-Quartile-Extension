@@ -95,6 +95,24 @@ input::placeholder { color: #8a97a5; }
   padding: 12px 13px;
   box-shadow: 0 1px 4px rgba(87, 27, 27, 0.08);
 }
+/* 4 px flame gradient rule on the card's top edge (answer-first
+   card, 29 Nov 2026): the negative margins bleed it to the
+   card's inner border edge on both sides. */
+.result-rule {
+  height: 4px;
+  margin: -12px -13px 12px;
+  background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55);
+  border-radius: 10px 10px 0 0;
+}
+.result-source { margin-bottom: 10px; }
+/* Verdict strip: quartile badge, WoS badge and year, in that
+   order, before the title. The badges are 1.5 times the row
+   badge size, so the verdict reads before anything else. */
+.verdict-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 12px; }
+.verdict-year { font-size: 20px; font-weight: 700; color: #571B1B; }
+.verdict-none { font-size: 13px; color: #5b6b7a; }
+.verdict-score { font-size: 13px; color: #5b6b7a; }
+.result-title { font-size: 15px; font-weight: 700; line-height: 1.35; color: #571B1B; margin: 0 0 10px; }
 .source {
   display: inline-block;
   font-size: 11px;
@@ -110,9 +128,8 @@ input::placeholder { color: #8a97a5; }
 .result dl { margin: 0; display: grid; grid-template-columns: 104px 1fr; row-gap: 8px; column-gap: 10px; font-size: 13px; }
 .result dt { font-weight: 600; color: #5b6b7a; font-size: 12px; padding-top: 1px; }
 .result dd { margin: 0; overflow-wrap: anywhere; }
-/* Hierarchy: title is the clear headline, journal second, the rest plain. */
-.result dd:nth-of-type(1) { font-size: 14px; font-weight: 700; line-height: 1.35; color: #571B1B; }
-.result dd:nth-of-type(2) { font-style: italic; color: #571B1B; }
+/* Hierarchy: journal second after the title heading, the rest plain. */
+.result dd.journal { font-style: italic; color: #571B1B; }
 .result a { color: #FF5A1F; text-decoration: none; }
 .result a:hover { text-decoration: underline; }
 
@@ -178,8 +195,27 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 .button-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .button-row .primary { width: auto; flex: 1; margin-top: 0; min-width: 200px; }
 .button-row .ghost { margin: 0; flex: 1; min-width: 200px; }
-.progress { margin-top: 10px; height: 8px; background: #dbe4ec; border-radius: 999px; overflow: hidden; }
-.progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #FF9500, #FF5A1F 55%, #FF2D55); transition: width 0.2s ease; }
+/* Batch progress that talks (29 Nov 2026): a phase label above
+   the bar, and a count pill riding the bar's leading edge. The
+   bar is `overflow: visible` so the pill can sit on it, and the
+   bar itself carries the rounded ends now. While a phase waits
+   on the network the bar pulses softly; rows moving means solid.
+   The pulse stops entirely under reduced motion. */
+.batch-phase { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: #571B1B; }
+.progress { position: relative; margin-top: 10px; height: 8px; background: #dbe4ec; border-radius: 999px; overflow: visible; }
+.progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #FF9500, #FF5A1F 55%, #FF2D55); border-radius: 999px; transition: width 0.2s ease; }
+.progress-count {
+  position: absolute; top: 50%; left: 0%;
+  transform: translate(-50%, -50%);
+  background: #fff; border: 1px solid #dbe4ec; border-radius: 999px;
+  padding: 2px 9px; font-size: 12px; font-weight: 700; color: #571B1B;
+  box-shadow: 0 1px 3px rgba(87, 27, 27, 0.2); white-space: nowrap;
+}
+.progress.waiting .progress-bar { animation: batch-pulse 1.2s ease-in-out infinite; }
+@keyframes batch-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .progress.waiting .progress-bar { animation: none; }
+}
 .batch-actions { margin-top: 12px; }
 #batch-download { margin-top: 10px; }
 .source.jcr { background: #FFE9DE; color: #D9480F; }
@@ -203,6 +239,8 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 }
 .rank-badge.flame { background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55); }
 .rank-badge.wos { background: #571B1B; }
+/* Verdict strip badges: 1.5 times the row badge size. */
+.rank-badge.lg { font-size: 20px; min-width: 52px; padding: 3px 15px; line-height: 1.4; }
 .ghost.danger { color: #9b1c1c; border-color: #f3c2c2; }
 .ghost.danger:hover { background: #fdf0f0; }
 .ghost:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -243,9 +281,10 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   /* Result card: roomier, labels in a wider left column so values
      stop wrapping mid-word. */
   .result { margin-top: 18px; padding: 18px 20px; border-radius: 12px; }
+  .result-rule { margin: -18px -20px 14px; border-radius: 12px 12px 0 0; }
+  .result-title { font-size: 18px; line-height: 1.4; }
   .result dl { grid-template-columns: 190px 1fr; row-gap: 10px; column-gap: 16px; font-size: 14px; }
   .result dt { font-size: 13px; padding-top: 2px; }
-  .result dd:nth-of-type(1) { font-size: 18px; line-height: 1.4; }
   .source { font-size: 12px; margin-bottom: 12px; }
   .status { font-size: 14px; }
   .foot { margin-top: 18px; font-size: 12.5px; }

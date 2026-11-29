@@ -1579,6 +1579,22 @@
     };
   }
 
+  // ---------- Batch progress that talks (29 Nov 2026) ----------
+  // The phase label above the progress bar names the phase in
+  // plain words, and the count pill reads "N of M". Pure
+  // helpers so the panel and the tests share one wording.
+  function batchPhaseLabel(phase, year) {
+    if (phase === "checking") return "Checking articles";
+    if (phase === "sjr") return "Fetching SJR data for " + year;
+    if (phase === "wos") return "Fetching WoS categories";
+    if (phase === "done") return "Done";
+    if (phase === "stopped") return "Stopped";
+    return "";
+  }
+  function batchCountText(done, total) {
+    return done + " of " + total;
+  }
+
   // ---------- Batch live state (28 Nov 2026) ----------
   // The side panel and the full tab are two pages: batch progress
   // used to live only in the panel page's memory, so the full tab
@@ -1591,6 +1607,9 @@
       sjrTag: fields.sjrTag || "",
       mjlNote: fields.mjlNote || "",
       progressPct: typeof fields.progressPct === "number" ? fields.progressPct : 0,
+      phaseLabel: fields.phaseLabel || "",
+      countText: fields.countText || "",
+      waiting: !!fields.waiting,
       resultsHidden: !!fields.resultsHidden,
       downloadHidden: !!fields.downloadHidden,
       mjlHidden: !!fields.mjlHidden,
@@ -1633,6 +1652,7 @@
     sjrFileYear: sjrFileYear, sjrFilesCoverYear: sjrFilesCoverYear,
     mjlStatusText: mjlStatusText, hecStatusText: hecStatusText, savedSjrYears: savedSjrYears, sjrStatusText: sjrStatusText,
     wosProgressText: wosProgressText, wosPassText: wosPassText, batchRowsNeedingWosCheck: batchRowsNeedingWosCheck, mjlRecheckNoteText: mjlRecheckNoteText, resolveBatchSjrRank: resolveBatchSjrRank,
+    batchPhaseLabel: batchPhaseLabel, batchCountText: batchCountText,
     buildBatchLiveState: buildBatchLiveState, batchLiveStateIsFresh: batchLiveStateIsFresh, batchEntryState: batchEntryState,
   };
 

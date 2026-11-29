@@ -24,6 +24,7 @@ const inputEl = document.getElementById("input");
 const lookupBtn = document.getElementById("lookup");
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
+const copyResultBtn = document.getElementById("copy-result");
 const openTabBtn = document.getElementById("open-tab");
 const checkPageBtn = document.getElementById("check-page");
 const manualTitleEl = document.getElementById("manual-title");
@@ -41,6 +42,8 @@ const batchStatusEl = document.getElementById("batch-status");
 const batchSjrStatusEl = document.getElementById("batch-sjr-status");
 const batchProgressEl = document.getElementById("batch-progress");
 const batchProgressBarEl = document.getElementById("batch-progress-bar");
+const batchPhaseEl = document.getElementById("batch-phase");
+const batchCountEl = document.getElementById("batch-count");
 const batchResultsEl = document.getElementById("batch-results");
 const batchDownloadBtn = document.getElementById("batch-download");
 const jcrYearEl = document.getElementById("jcr-year");
@@ -362,15 +365,68 @@ function normaliseOpenAlex(work) {
 // look, like the LinkedIn mockup. Only the letter is badged;
 // the SJR score, the fallback label and the indexing explanation
 // stay as plain text next to it. An empty value gets no badge.
-function quartileBadge(q) {
+function quartileBadge(q, lg) {
   const v = String(q || "").trim();
   if (!v) return "";
-  return `<span class="rank-badge flame">${escapeHtml("Q" + v.replace(/^Q/, ""))}</span>`;
+  return `<span class="rank-badge flame${lg ? " lg" : ""}">${escapeHtml("Q" + v.replace(/^Q/, ""))}</span>`;
 }
-function wosBadge(cat) {
+function wosBadge(cat, lg) {
   const v = String(cat || "").trim();
   if (!v) return "";
-  return `<span class="rank-badge wos">${escapeHtml(v)}</span>`;
+  return `<span class="rank-badge wos${lg ? " lg" : ""}">${escapeHtml(v)}</span>`;
+}
+
+// ---------- Answer-first result card (29 Nov 2026) ----------
+// The verdict strip sits at the top of the card: quartile badge,
+// WoS badge and publication year, in that order, at 1.5 times
+// the row badge size. The title moves below it; the rows the
+// strip already answers (quartile rows, WoS category) stay out
+// of the grid, so the verdict is said once, at the top. The
+// SJR score rides the strip as plain text after the Q badge —
+// it has no row any more, and the number still matters. The
+// "fallback, NOT JCR" label lives on the ranking pill above
+// the strip, so an SJR badge is never mistaken for JCR.
+// A no-data result keeps the same strip shape: plain "No JCR
+// data" where the badge would be, and "Checking WoS…" in the
+// WoS slot until the live check answers.
+function verdictStripHtml(data, rank) {
+  const year = data && data.year ? String(data.year) : "";
+  let qSlot;
+  if (rank && rank.quartile) {
+    qSlot = quartileBadge(rank.quartile, true);
+    if (rank.source === "SJR" && rank.sjr !== null && rank.sjr !== undefined) {
+      qSlot += ` <span class="verdict-score">(SJR ${escapeHtml(String(rank.sjr))})</span>`;
+    }
+  } else {
+    qSlot = `<span class="verdict-none">No JCR data</span>`;
+  }
+  const wos = rank && rank.wosCategory ? rank.wosCategory : "";
+  const wSlot = wos ? wosBadge(wos, true)
+    : `<span class="verdict-none" id="verdict-wos">Checking WoS…</span>`;
+  const ySlot = year ? `<span class="verdict-year">${escapeHtml(year)}</span>` : `<span class="verdict-year">—</span>`;
+  return `<div class="verdict-strip">${qSlot}${wSlot}${ySlot}</div>`;
+}
+
+// The rows below the strip: everything the card shows except
+// the title (now a heading above the grid) and the verdict
+// rows the strip already answers. rankingRows stays the single
+// source of row data, so the old badge tests keep passing.
+function detailRowsForCard(data, rank, sjrNote, sjrDetail) {
+  const rows = [
+    ["Journal", escapeHtml(data.journal || "—")],
+    ["ISSN", escapeHtml(data.issn || "—")],
+    ["Year (publication year)", escapeHtml(data.year || "—") + (data.yearSource === "online" ? " (online first)" : "")],
+    ["Publisher", escapeHtml(data.publisher || "—")],
+    ["Volume / issue / pages", escapeHtml(data.biblio || "—")],
+    ["DOI", data.doi
+      ? `<a href="https://doi.org/${encodeURIComponent(data.doi)}" target="_blank" rel="noopener">https://doi.org/${escapeHtml(data.doi)}</a>`
+      : "—"],
+  ];
+  rankingRows(data, rank, sjrNote, sjrDetail).forEach(([k, v]) => {
+    if (k.indexOf("JCR quartile (") === 0 || k.indexOf("SJR quartile — fallback") === 0 || k === "WoS category") return;
+    rows.push([k, v]);
+  });
+  return rows;
 }
 
 function rankingRows(data, rank, sjrNote, sjrDetail) {
@@ -458,39 +514,110 @@ async function showResult(data, sourceName, opts) {
     }
   }
   const rankForExport = rank || { source: "none", quartile: "", jif: null, wosCategory: "" };
-  const rows = [
-    ["Title", escapeHtml(data.title || "—")],
-    ["Journal", escapeHtml(data.journal || "—")],
-    ["ISSN", escapeHtml(data.issn || "—")],
-    ["Year (publication year)", escapeHtml(data.year || "—") + (data.yearSource === "online" ? " (online first)" : "")],
-    ["Publisher", escapeHtml(data.publisher || "—")],
-    ["Volume / issue / pages", escapeHtml(data.biblio || "—")],
-    ["DOI", data.doi
-      ? `<a href="https://doi.org/${encodeURIComponent(data.doi)}" target="_blank" rel="noopener">https://doi.org/${escapeHtml(data.doi)}</a>`
-      : "—"],
-  ];
-  rankingRows(data, rank, sjrNote, sjrDetail).forEach(([k, v]) => rows.push([k, v]));
   const sourceClass = sourceName === "OpenAlex" ? "source openalex" : "source";
   const rankBadge = rank && rank.source === "JCR"
     ? `<span class="source jcr">Ranking: JCR</span>`
     : rank && rank.source === "SJR"
       ? `<span class="source sjr">Ranking: SJR fallback — NOT JCR</span>`
       : `<span class="source none">Ranking: no JCR data for this year</span>`;
+  // Answer first: gradient rule, source pills, verdict strip,
+  // title, then the detail grid. The "Check this page" path
+  // renders through here too, so it gets the strip as well.
+  const rows = detailRowsForCard(data, rank, sjrNote, sjrDetail);
   resultEl.innerHTML =
-    `<span class="${sourceClass}">Source: ${escapeHtml(sourceName)}</span> ` + rankBadge +
-    "<dl>" + rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join("") + "</dl>";
+    `<div class="result-rule"></div>` +
+    `<div class="result-source"><span class="${sourceClass}">Source: ${escapeHtml(sourceName)}</span> ` + rankBadge + `</div>` +
+    verdictStripHtml(data, rank) +
+    `<h3 class="result-title">${escapeHtml(data.title || "—")}</h3>` +
+    "<dl>" + rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd${k === "Journal" ? ' class="journal"' : ""}>${v}</dd>`).join("") + "</dl>";
   resultEl.hidden = false;
-  lastShown = { data, rank: rankForExport };
+  lastShown = { data, rank: rankForExport, sourceName };
+  // The copy line belongs to this result: show the button with
+  // it, labelled fresh, so a stale "Copied" never survives a
+  // new lookup.
+  if (copyResultBtn) { copyResultBtn.hidden = false; copyResultBtn.textContent = "Copy result"; }
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     chrome.storage.local.set({ lastLookup: { input: inputEl.value, data, sourceName, rank: rankForExport } });
   }
   // WoS category is free and needs no JCR: check it automatically
   // from the public Master Journal List (background worker). The
-  // result row updates live when the answer comes back. Once the
-  // WoS answer is in, the HEC fallback runs (only when there is
-  // still no WoS category and no quartile).
+  // verdict strip's WoS slot updates live when the answer comes
+  // back. Once the WoS answer is in, the HEC fallback runs (only
+  // when there is still no WoS category and no quartile).
   updateWosCategory(data, rankForExport).then(() => updateHecCategory(data, rankForExport));
   return rankForExport;
+}
+
+// ---------- Copy result as one line (29 Nov 2026) ----------
+// One paste-ready line for the result card, built from the same
+// result object the card renders — never re-derived, so the line
+// always matches the card. JCR: "Microorganisms (2023): JCR Q1,
+// IF 4.2, WoS W (SCIE). Source: Crossref." SJR fallback:
+// "Microorganisms (2023): SJR Q2, WoS W (SCIE). Source:
+// Crossref." The source name drops any " — ..." resolver suffix
+// the card pill carries: the source is Crossref or OpenAlex.
+function buildCopyLine(data, rank, sourceName) {
+  const journal = (data && data.journal) || (data && data.title) || "Unknown article";
+  const year = data && data.year ? String(data.year) : "";
+  const head = year ? journal + " (" + year + ")" : journal;
+  const parts = [];
+  if (rank && rank.source === "JCR") {
+    const q = rank.quartile ? "Q" + String(rank.quartile).replace(/^Q/, "") : "";
+    const jcrBits = [];
+    if (q) jcrBits.push("JCR " + q);
+    if (rank.jif !== null && rank.jif !== undefined) jcrBits.push("IF " + rank.jif);
+    parts.push(jcrBits.length ? jcrBits.join(", ") : "JCR");
+  } else if (rank && rank.source === "SJR" && rank.quartile) {
+    parts.push("SJR Q" + String(rank.quartile).replace(/^Q/, ""));
+  }
+  if (rank && rank.wosCategory) {
+    parts.push("WoS " + rank.wosCategory + (rank.wosCategory === "W" ? " (SCIE)" : " (ESCI)"));
+  }
+  if (rank && rank.hecCategory && !rank.wosCategory
+      && !(rank.source === "JCR" || (rank.source === "SJR" && rank.quartile))) {
+    parts.push("HEC " + rank.hecCategory + " (fallback)");
+  }
+  if (!parts.length) parts.push("No ranking data");
+  const source = sourceName ? String(sourceName).split(" — ")[0] : "";
+  return head + ": " + parts.join(", ") + (source ? ". Source: " + source + "." : "");
+}
+
+async function copyTextToClipboard(text) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (err) { /* fall through to the execCommand path */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return !!ok;
+  } catch (err) { return false; }
+}
+
+let copyResultTimer = null;
+function resetCopyResultButton() {
+  if (copyResultTimer) { clearTimeout(copyResultTimer); copyResultTimer = null; }
+  if (copyResultBtn) copyResultBtn.textContent = "Copy result";
+}
+
+if (copyResultBtn) {
+  copyResultBtn.addEventListener("click", async () => {
+    if (!lastShown) return;
+    const line = buildCopyLine(lastShown.data, lastShown.rank, lastShown.sourceName);
+    const ok = await copyTextToClipboard(line);
+    if (!copyResultBtn) return;
+    copyResultBtn.textContent = ok ? "Copied" : "Copy failed";
+    if (copyResultTimer) clearTimeout(copyResultTimer);
+    copyResultTimer = setTimeout(resetCopyResultButton, 2000);
+  });
 }
 
 // ---------- Free WoS category (no JCR, no login) ----------
@@ -498,13 +625,12 @@ async function showResult(data, sourceName, opts) {
 // article's ISSN and returns W (SCIE/SSCI/AHCI) or X (ESCI).
 // Order: auto-fetch (yearly file, if it ever succeeds) first,
 // then this per-article check, then manual import, then unknown.
-function wosDdEl() {
+// The answer lands in the verdict strip's WoS slot (the WoS row
+// no longer exists in the grid): a badge when the letter is
+// known, the same plain words as the old row otherwise.
+function verdictWosEl() {
   if (!resultEl) return null;
-  const dts = resultEl.querySelectorAll("dt");
-  for (const dt of dts) {
-    if (dt.textContent === "WoS category") return dt.nextElementSibling;
-  }
-  return null;
+  return resultEl.querySelector("#verdict-wos");
 }
 
 function hecDdEl() {
@@ -578,38 +704,28 @@ async function fetchMjlCategory(issns, journal) {
   return sendBackgroundMessage({ type: "fetchMjlCategory", issns: issns || [], journal: journal || "" }, 90000);
 }
 
-function wosCategoryText(category) {
-  return category === "W" ? "W — SCIE, SSCI or AHCI"
-    : category === "X" ? "X — ESCI (Emerging)" : "";
-}
-
-// Same text as wosCategoryText, but the W/X letter rides in a
-// burgundy badge so it reads at first look. Only a real letter
-// is badged; anything else stays plain text.
-function wosCategoryHtml(category) {
-  const text = wosCategoryText(category);
-  if (!text) return "";
-  return wosBadge(category) + text.slice(1);
-}
-
 async function updateWosCategory(data, rank) {
   if (!data || !data.issns || !data.issns.length) return;
   if (rank && rank.wosCategory) return; // already known from JCR / MJL import
-  const dd = wosDdEl();
-  if (dd) dd.textContent = "Checking free WoS list…";
+  const slot = verdictWosEl();
+  if (slot) slot.textContent = "Checking WoS…";
   const res = await fetchMjlCategory(data.issns, data.journal);
-  const ddNow = wosDdEl();
+  // A newer lookup may have replaced this result while the
+  // check was running: never write a stale answer into the
+  // new result's strip.
+  if (lastShown && lastShown.data !== data) return;
+  const slotNow = verdictWosEl();
   if (res && res.category) {
     // Saved by the worker as it fetched (the single save point),
     // so the next lookup for this journal reads it from the
     // store with no tab opened.
-    if (ddNow) ddNow.innerHTML = wosCategoryHtml(res.category);
+    if (slotNow) slotNow.innerHTML = wosBadge(res.category, true);
     if (lastShown && lastShown.data === data) lastShown.rank.wosCategory = res.category;
     refreshImportStatus();
     return;
   }
-  if (ddNow) {
-    ddNow.textContent = res && res.notIndexed
+  if (slotNow) {
+    slotNow.textContent = res && res.notIndexed
       ? "Not in the WoS list"
       : res && res.error === "blocked"
       ? "Unknown — WoS site blocked the check"
@@ -622,6 +738,7 @@ function showError(message) {
   statusEl.classList.add("error");
   resultEl.hidden = true;
   resultEl.innerHTML = "";
+  if (copyResultBtn) copyResultBtn.hidden = true;
 }
 
 function setLoading(loading, message) {
@@ -748,6 +865,7 @@ async function fetchArticleByTitle(title, journal, year) {
 async function lookup(doi) {
   setLoading(true, `Looking up ${doi} …`);
   resultEl.hidden = true;
+  if (copyResultBtn) copyResultBtn.hidden = true;
   try {
     const found = await fetchArticleByDoi(doi);
     if (found && found.data) {
@@ -834,6 +952,7 @@ async function onLookupManualClick() {
   }
   setLoading(true, `Searching Crossref for “${title.slice(0, 60)}…” …`);
   resultEl.hidden = true;
+  if (copyResultBtn) copyResultBtn.hidden = true;
   try {
     const found = await fetchArticleByTitle(title, journal, year);
     if (found && found.data) {
@@ -1751,6 +1870,8 @@ async function runBatch(rows, opts) {
   // (download button) stays hidden until the whole file finishes.
   batchResultsEl.hidden = true;
   batchProgressEl.hidden = false;
+  setBatchPhase("checking");
+  setBatchProgress(startIndex, rows.length);
   // The download button must not be there until the whole file
   // finishes: hiding it here also hides the previous batch's
   // button when a new batch starts.
@@ -1801,7 +1922,7 @@ async function runBatch(rows, opts) {
   for (let i = startIndex; i < rows.length; i++) {
     const row = rows[i];
     setBatchStatus("Checking article " + (i + 1) + " of " + rows.length + ": " + String(row.title || "").slice(0, 60) + "…");
-    batchProgressBarEl.style.width = Math.round((i / rows.length) * 100) + "%";
+    setBatchProgress(i, rows.length);
     saveBatchLiveState(false);
     let result;
     try {
@@ -1857,7 +1978,13 @@ async function runBatch(rows, opts) {
         // it lands, instead of keeping a blank SJR for a year
         // that was only seconds away.
         if (rank && rank.source === "none" && year) {
+          // The row waits on this year's SJR file: name the
+          // phase and pulse the bar until the fetch lands, then
+          // back to checking. A stored year resolves at once,
+          // so the phase never paints.
+          setBatchPhase("sjr", year);
           const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank);
+          setBatchPhase("checking");
           rank = resolved.rank;
           sjrState = resolved.sjrState;
           updateBatchSjrStatus(sjrYearOutcomes);
@@ -1914,6 +2041,7 @@ async function runBatch(rows, opts) {
     // resume again, or the Run button would restart from
     // article 1 and wipe them (28 Nov 2026).
     batchRunning = false;
+    setBatchPhase("stopped");
     setBatchStatus("Batch stopped early — results are incomplete, download is hidden.");
     saveBatchLiveState(true);
     sendSweepTabs();
@@ -1940,18 +2068,20 @@ async function runBatch(rows, opts) {
     // after the pass, and only when rows still need a check
     // (updateBatchMjlButton below).
     if (batchMjlBtn) { batchMjlBtn.hidden = true; batchMjlBtn.disabled = true; }
-    batchProgressBarEl.style.width = Math.round((batchResults.length / rows.length) * 100) + "%";
+    setBatchProgress(batchResults.length, rows.length);
     const stoppedPrefix = `Batch stopped at ${batchResults.length} of ${rows.length} articles — results are partial.`;
     setBatchStatus(stoppedPrefix + " Fetching WoS categories…");
+    setBatchPhase("wos");
     const wosStopped = await fetchBatchWoSCategories((p) => {
       // The bar moves with the WoS pass too (28 Nov 2026): it
       // used to stay full from the article phase and not move
       // at all while WoS categories were fetching.
-      if (batchProgressBarEl && p.total > 0) batchProgressBarEl.style.width = Math.round((p.checked / p.total) * 100) + "%";
+      if (p.total > 0) setBatchProgress(p.checked, p.total);
       setBatchStatus(stoppedPrefix + " " + DATA.wosProgressText(p.checked, p.total, p.hecFound, p.cached));
     });
     // Back to the partial article fraction once the pass ends.
-    batchProgressBarEl.style.width = Math.round((batchResults.length / rows.length) * 100) + "%";
+    setBatchProgress(batchResults.length, rows.length);
+    setBatchPhase("stopped");
     batchDownloadBtn.hidden = false;
     updateBatchMjlButton();
     // The stopped line carries the time the batch actually ran
@@ -1977,7 +2107,7 @@ async function runBatch(rows, opts) {
   // the pass, and only when rows still need a check
   // (updateBatchMjlButton below).
   if (batchMjlBtn) { batchMjlBtn.hidden = true; batchMjlBtn.disabled = true; }
-  batchProgressBarEl.style.width = "100%";
+  setBatchProgress(rows.length, rows.length);
   updateBatchSjrStatus(sjrYearOutcomes);
   // The summary adds up: found rows split into JCR / SJR /
   // found-but-no-ranking, then every not-found row broken down
@@ -1995,14 +2125,16 @@ async function runBatch(rows, opts) {
   // has blank WoS columns because the fetch had not run.
   // The pass reports live progress in the same status area.
   setBatchStatus(batchSummary + " Fetching WoS categories…");
+  setBatchPhase("wos");
   const wos = await fetchBatchWoSCategories((p) => {
     // The bar moves with the WoS pass too (28 Nov 2026): it
     // used to stay full from the article phase and not move at
     // all while WoS categories were fetching.
-    if (batchProgressBarEl && p.total > 0) batchProgressBarEl.style.width = Math.round((p.checked / p.total) * 100) + "%";
+    if (p.total > 0) setBatchProgress(p.checked, p.total);
     setBatchStatus(batchSummary + " " + DATA.wosProgressText(p.checked, p.total, p.hecFound, p.cached));
   });
-  batchProgressBarEl.style.width = "100%";
+  setBatchProgress(rows.length, rows.length);
+  setBatchPhase("done");
   batchDownloadBtn.hidden = false;
   updateBatchMjlButton();
   // The batch is done: the picker and the test-set button come
@@ -2040,6 +2172,9 @@ function buildCurrentBatchLiveState(finished) {
     sjrTag: batchSjrStatusEl ? batchSjrStatusEl.textContent : "",
     mjlNote: batchMjlNoteEl ? batchMjlNoteEl.textContent : "",
     progressPct: batchProgressBarEl ? parseFloat(batchProgressBarEl.style.width) || 0 : 0,
+    phaseLabel: batchPhaseEl ? batchPhaseEl.textContent : "",
+    countText: batchCountEl ? batchCountEl.textContent : "",
+    waiting: batchProgressEl ? batchProgressEl.classList.contains("waiting") : false,
     resultsHidden: batchResultsEl ? !!batchResultsEl.hidden : true,
     downloadHidden: batchDownloadBtn ? !!batchDownloadBtn.hidden : true,
     mjlHidden: batchMjlBtn ? !!batchMjlBtn.hidden : true,
@@ -2059,6 +2194,32 @@ function saveBatchLiveState(finished) {
   try { chrome.storage.local.set({ batchLive: buildCurrentBatchLiveState(finished) }, () => {}); } catch (err) { /* best-effort */ }
 }
 
+// ---------- Batch progress that talks (29 Nov 2026) ----------
+// Phase label above the bar ("Checking articles", "Fetching SJR
+// data for 2019", "Fetching WoS categories", "Done") and a count
+// pill riding the bar's leading edge ("12 of 65"). The bar
+// pulses while a phase waits on the network (SJR tab, MJL tab)
+// and goes solid when rows are moving. The completion line and
+// download gating are untouched.
+function setBatchPhase(phase, year) {
+  const label = DATA.batchPhaseLabel(phase, year);
+  if (batchPhaseEl) { batchPhaseEl.textContent = label; batchPhaseEl.hidden = !label; }
+  if (batchProgressEl) batchProgressEl.classList.toggle("waiting", phase === "sjr" || phase === "wos");
+  saveBatchLiveState(false);
+}
+function setBatchProgress(done, total) {
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  if (batchProgressBarEl) batchProgressBarEl.style.width = pct + "%";
+  if (batchCountEl) {
+    batchCountEl.textContent = DATA.batchCountText(done, total);
+    batchCountEl.hidden = false;
+    // Ride the leading edge, clamped so the pill never hangs
+    // off either end of the bar.
+    batchCountEl.style.left = Math.max(7, Math.min(93, pct)) + "%";
+  }
+  saveBatchLiveState(false);
+}
+
 // Set the batch status line AND publish it to the shared live
 // state, so the full tab shows the same line at the same time.
 function setBatchStatus(text) {
@@ -2072,6 +2233,13 @@ function renderBatchLiveState(state) {
   if (batchSjrStatusEl && typeof state.sjrTag === "string") batchSjrStatusEl.textContent = state.sjrTag;
   if (batchMjlNoteEl && typeof state.mjlNote === "string") batchMjlNoteEl.textContent = state.mjlNote;
   if (batchProgressBarEl && typeof state.progressPct === "number") batchProgressBarEl.style.width = state.progressPct + "%";
+  if (batchPhaseEl && typeof state.phaseLabel === "string") { batchPhaseEl.textContent = state.phaseLabel; batchPhaseEl.hidden = !state.phaseLabel; }
+  if (batchCountEl && typeof state.countText === "string") {
+    batchCountEl.textContent = state.countText;
+    batchCountEl.hidden = !state.countText;
+    if (typeof state.progressPct === "number") batchCountEl.style.left = Math.max(7, Math.min(93, state.progressPct)) + "%";
+  }
+  if (batchProgressEl && typeof state.waiting === "boolean") batchProgressEl.classList.toggle("waiting", state.waiting);
   if (batchResultsEl) batchResultsEl.hidden = !!state.resultsHidden;
   if (batchDownloadBtn) batchDownloadBtn.hidden = !!state.downloadHidden;
   if (batchMjlBtn) batchMjlBtn.hidden = !!state.mjlHidden;
@@ -2310,6 +2478,7 @@ if (batchMjlBtn) {
   batchMjlBtn.addEventListener("click", async () => {
     if (!batchResults.length) return;
     batchMjlBtn.disabled = true;
+    setBatchPhase("wos");
     try {
       const wos = await fetchBatchWoSCategories();
       batchStatusEl.textContent = DATA.wosPassText(wos);
@@ -2317,6 +2486,7 @@ if (batchMjlBtn) {
       saveBatchLiveState(false);
     } finally {
       batchMjlBtn.disabled = false;
+      setBatchPhase("done");
       refreshImportStatus();
     }
   });

@@ -524,8 +524,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.9 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.9"
+  check("manifest is 0.4.10 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.10"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1361,8 +1361,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.9, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.9"
+  check("manifest is MV3, version 0.4.10, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.10"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1375,8 +1375,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.9 and has no em or en dashes",
-    readme34.indexOf("0.4.9") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.10 and has no em or en dashes",
+    readme34.indexOf("0.4.10") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1676,8 +1676,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.9",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.9");
+  check("manifest: doaj.org host permission added, version 0.4.10",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.10");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2113,8 +2113,10 @@ async function main() {
   const popupJs39 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
   const bgJs39 = fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8");
   // WoS bar moves with the WoS pass; button stays hidden during it.
+  // (29 Nov 2026: the width write now goes through
+  // setBatchProgress, which also moves the count pill.)
   check("WoS onProgress moves the progress bar with checked/total",
-    popupJs39.indexOf("batchProgressBarEl.style.width = Math.round((p.checked / p.total) * 100) + \"%\";") !== -1);
+    popupJs39.indexOf("setBatchProgress(p.checked, p.total);") !== -1);
   check("WoS button is never unhidden before or during the automatic pass",
     popupJs39.indexOf("batchMjlBtn.hidden = false") === -1);
   // WoS slowdown fix A: a stored MJL category rides on the rank.
@@ -2582,17 +2584,15 @@ async function main() {
     return null;
   }
   global.escapeHtml = eval("(" + extractFn44(popupJs44, "function escapeHtml(value) {") + ")");
-  global.quartileBadge = eval("(" + extractFn44(popupJs44, "function quartileBadge(q) {") + ")");
-  global.wosBadge = eval("(" + extractFn44(popupJs44, "function wosBadge(cat) {") + ")");
-  global.wosCategoryText = eval("(" + extractFn44(popupJs44, "function wosCategoryText(category) {") + ")");
-  global.wosCategoryHtml = eval("(" + extractFn44(popupJs44, "function wosCategoryHtml(category) {") + ")");
+  global.quartileBadge = eval("(" + extractFn44(popupJs44, "function quartileBadge(q, lg) {") + ")");
+  global.wosBadge = eval("(" + extractFn44(popupJs44, "function wosBadge(cat, lg) {") + ")");
   const rankingRows44 = eval("(" + extractFn44(popupJs44, "function rankingRows(data, rank, sjrNote, sjrDetail) {") + ")");
   const rowVal44 = (rows, labelStart) => {
     const row = rows.find(([k]) => k.indexOf(labelStart) === 0);
     return row ? row[1] : null;
   };
   check("badge helpers and rankingRows are extractable from popup.js",
-    !!rankingRows44 && !!global.quartileBadge && !!global.wosBadge && !!global.wosCategoryHtml);
+    !!rankingRows44 && !!global.quartileBadge && !!global.wosBadge);
   if (rankingRows44) {
     // His screenshot case: 2017, SJR Q2 (SJR 1.03), WoS W.
     const sjrRows = rankingRows44({ year: "2017" }, { source: "SJR", quartile: "Q2", sjr: "1.03", wosCategory: "W" }, null, "");
@@ -2617,17 +2617,163 @@ async function main() {
     check("quartiles stored without the Q prefix still badge as Q2, empty stays empty",
       global.quartileBadge("2") === '<span class="rank-badge flame">Q2</span>'
       && global.quartileBadge("") === "");
-    check("wosCategoryHtml badges only a real W/X letter and stays empty otherwise",
-      global.wosCategoryHtml("W") === '<span class="rank-badge wos">W</span> — SCIE, SSCI or AHCI'
-      && global.wosCategoryHtml("X") === '<span class="rank-badge wos">X</span> — ESCI (Emerging)'
-      && global.wosCategoryHtml("") === "" && global.wosCategoryHtml("Z") === "");
+    check("large badges carry the lg class for the verdict strip",
+      global.quartileBadge("Q2", true) === '<span class="rank-badge flame lg">Q2</span>'
+      && global.wosBadge("W", true) === '<span class="rank-badge wos lg">W</span>');
   }
   check("CSS: flame badge uses the extension flame gradient, WoS badge uses burgundy",
     css44.indexOf(".rank-badge.flame { background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55); }") !== -1
     && css44.indexOf(".rank-badge.wos { background: #571B1B; }") !== -1);
-  check("panel: the live WoS update writes the badged HTML, not plain text",
-    popupJs44.indexOf("ddNow.innerHTML = wosCategoryHtml(res.category);") !== -1
+  // The WoS row is gone (29 Nov 2026): the live answer lands in
+  // the verdict strip's WoS slot, as a large badge.
+  check("panel: the live WoS update writes the large badge into the verdict strip slot, not plain text",
+    popupJs44.indexOf("slotNow.innerHTML = wosBadge(res.category, true);") !== -1
+    && popupJs44.indexOf("function verdictWosEl()") !== -1
+    && popupJs44.indexOf("wosDdEl") === -1 && popupJs44.indexOf("wosCategoryHtml") === -1
     && popupJs44.indexOf("ddNow.textContent = wosCategoryText(res.category);") === -1);
+
+  console.log("== 45. Answer-first card (A1), talking batch progress (A4), copy result (B1) (29 Nov 2026) ==");
+  // A1: the verdict strip sits on top of the card (Q badge, W
+  // badge, year, in that order, 1.5x badges), the title moves
+  // below it, and the rows the strip answers stay out of the
+  // grid. A4: the batch bar gains a phase label and a count pill
+  // riding its leading edge, pulsing while it waits on the
+  // network. B1: "Copy result" copies one line built from the
+  // same result the card shows.
+  const popupJs45 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css45 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  const panel45 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  function extractFn45(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  const verdictStrip45 = eval("(" + extractFn45(popupJs45, "function verdictStripHtml(data, rank) {") + ")");
+  const detailRows45 = eval("(" + extractFn45(popupJs45, "function detailRowsForCard(data, rank, sjrNote, sjrDetail) {") + ")");
+  const buildCopyLine45 = eval("(" + extractFn45(popupJs45, "function buildCopyLine(data, rank, sourceName) {") + ")");
+  const resetCopy45 = eval("(" + extractFn45(popupJs45, "function resetCopyResultButton() {") + ")");
+  // detailRowsForCard calls rankingRows from popup.js: expose
+  // the section 44 extraction under that name for the eval.
+  global.rankingRows = rankingRows44;
+  check("A1/A4/B1 helpers are extractable from popup.js",
+    !!verdictStrip45 && !!detailRows45 && !!buildCopyLine45 && !!resetCopy45);
+  if (verdictStrip45 && detailRows45 && buildCopyLine45) {
+    // His screenshot case: 2017, SJR Q2 (SJR 1.03), WoS W.
+    const strip = verdictStrip45({ year: "2017" }, { source: "SJR", quartile: "Q2", sjr: "1.03", wosCategory: "W" });
+    check("A1: strip holds large Q badge, SJR score, large W badge and year, in that order",
+      strip.indexOf('<span class="rank-badge flame lg">Q2</span>') !== -1
+      && strip.indexOf("(SJR 1.03)") !== -1
+      && strip.indexOf('<span class="rank-badge wos lg">W</span>') !== -1
+      && strip.indexOf('<span class="verdict-year">2017</span>') !== -1
+      && strip.indexOf("flame lg") < strip.indexOf("wos lg") && strip.indexOf("wos lg") < strip.indexOf("verdict-year"));
+    const jcrStrip = verdictStrip45({ year: "2022" }, { source: "JCR", quartile: "Q1", jif: 5.2, wosCategory: "X" });
+    check("A1: JCR strip badges Q1 and X with the year, no SJR score text",
+      jcrStrip.indexOf('<span class="rank-badge flame lg">Q1</span>') !== -1
+      && jcrStrip.indexOf('<span class="rank-badge wos lg">X</span>') !== -1
+      && jcrStrip.indexOf("SJR") === -1);
+    const noneStrip = verdictStrip45({ year: "2017" }, { source: "none" });
+    check("A1: no-data strip keeps the same shape (plain No JCR data, pending WoS slot, year), no badge",
+      noneStrip.indexOf("No JCR data") !== -1 && noneStrip.indexOf('id="verdict-wos"') !== -1
+      && noneStrip.indexOf("Checking WoS…") !== -1 && noneStrip.indexOf("rank-badge") === -1
+      && noneStrip.indexOf("2017") !== -1);
+    check("A1: no year shows a dash, no quartile shows No JCR data",
+      verdictStrip45({}, null).indexOf("No JCR data") !== -1
+      && verdictStrip45({}, null).indexOf('<span class="verdict-year">—</span>') !== -1);
+    // The detail grid drops exactly the three verdict rows.
+    const rows45 = detailRows45({ year: "2017", journal: "Microorganisms", issn: "2076-2607", publisher: "MDPI", biblio: "11, 2543", doi: "10.3390/microorganisms11102543", title: "Mineral Solubilizing Rhizobacterial Strains" }, { source: "SJR", quartile: "Q2", sjr: "1.03", wosCategory: "W" }, null, "");
+    const labels45 = rows45.map(([k]) => k);
+    check("A1: detail grid has no Title row and no verdict rows, but keeps Journal, IF, SJR data and HEC",
+      !labels45.includes("Title") && !labels45.some((k) => k.indexOf("JCR quartile (") === 0)
+      && !labels45.some((k) => k.indexOf("SJR quartile — fallback") === 0) && !labels45.includes("WoS category")
+      && labels45.includes("Journal") && labels45.includes("Impact Factor — JCR (2017)")
+      && labels45.includes("SJR data") && labels45.includes("HEC category"));
+    check("A1: detail grid starts with Journal and the DOI stays a link",
+      labels45[0] === "Journal" && rows45.find(([k]) => k === "DOI")[1].indexOf("https://doi.org/10.3390/microorganisms11102543") !== -1);
+    // B1: the line matches the card for the same result object.
+    const sjrData = { journal: "Microorganisms", year: "2023", title: "Mineral Solubilizing Rhizobacterial Strains" };
+    check("B1: SJR fallback line matches the proposal example exactly",
+      buildCopyLine45(sjrData, { source: "SJR", quartile: "Q2", sjr: "1.03", wosCategory: "W" }, "Crossref") === "Microorganisms (2023): SJR Q2, WoS W (SCIE). Source: Crossref.");
+    check("B1: JCR line carries quartile, IF and WoS in the same shape",
+      buildCopyLine45(sjrData, { source: "JCR", quartile: "Q1", jif: 4.2, wosCategory: "W" }, "Crossref") === "Microorganisms (2023): JCR Q1, IF 4.2, WoS W (SCIE). Source: Crossref.");
+    check("B1: X reads ESCI, no-data line says so honestly, resolver suffix is stripped",
+      buildCopyLine45(sjrData, { source: "SJR", quartile: "Q2", wosCategory: "X" }, "OpenAlex") === "Microorganisms (2023): SJR Q2, WoS X (ESCI). Source: OpenAlex."
+      && buildCopyLine45(sjrData, { source: "none" }, "Crossref") === "Microorganisms (2023): No ranking data. Source: Crossref."
+      && buildCopyLine45(sjrData, { source: "SJR", quartile: "Q2", wosCategory: "W" }, "Crossref — Found by DOI") === "Microorganisms (2023): SJR Q2, WoS W (SCIE). Source: Crossref.");
+    check("B1: HEC-only result names the fallback, quartile without the Q prefix still builds",
+      buildCopyLine45(sjrData, { source: "none", hecCategory: "Y", hecSource: "DOAJ" }, "Crossref") === "Microorganisms (2023): HEC Y (fallback). Source: Crossref."
+      && buildCopyLine45(sjrData, { source: "SJR", quartile: "2", wosCategory: "W" }, "Crossref") === "Microorganisms (2023): SJR Q2, WoS W (SCIE). Source: Crossref.");
+    // The 2 second label reset is directly testable.
+    global.copyResultBtn = { textContent: "Copied", hidden: false };
+    global.copyResultTimer = 123;
+    const realClearTimeout45 = global.clearTimeout;
+    global.clearTimeout = (id) => { global.clearedTimerId = id; };
+    resetCopy45();
+    check("B1: resetCopyResultButton clears the timer and restores the Copy result label",
+      global.copyResultBtn.textContent === "Copy result" && global.clearedTimerId === 123);
+    global.clearTimeout = realClearTimeout45;
+    delete global.copyResultBtn; delete global.copyResultTimer; delete global.clearedTimerId;
+  }
+  // A4 pure helpers live in jcr.js.
+  check("A4: phase labels name each phase in plain words",
+    DATA.batchPhaseLabel("checking") === "Checking articles"
+    && DATA.batchPhaseLabel("sjr", 2019) === "Fetching SJR data for 2019"
+    && DATA.batchPhaseLabel("wos") === "Fetching WoS categories"
+    && DATA.batchPhaseLabel("done") === "Done"
+    && DATA.batchPhaseLabel("stopped") === "Stopped"
+    && DATA.batchPhaseLabel("other") === "");
+  check("A4: count pill text is N of M",
+    DATA.batchCountText(12, 65) === "12 of 65" && DATA.batchCountText(0, 65) === "0 of 65" && DATA.batchCountText(65, 65) === "65 of 65");
+  // Wiring: HTML elements exist, panel calls the helpers in the
+  // right places, live state mirrors them to the full tab.
+  const comp45 = popupJs45.slice(popupJs45.indexOf("resultEl.innerHTML ="));
+  check("A1: card composes rule, source pills, strip, title, grid in that order",
+    comp45.indexOf("result-rule") !== -1
+    && comp45.indexOf("result-rule") < comp45.indexOf("verdictStripHtml(data, rank)")
+    && comp45.indexOf("verdictStripHtml(data, rank)") < comp45.indexOf("result-title")
+    && comp45.indexOf("result-title") < comp45.indexOf('"<dl>"'));
+  check("A1: CSS has the rule, strip, large badges and year",
+    css45.indexOf(".result-rule {") !== -1 && css45.indexOf("background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55);") !== -1
+    && css45.indexOf(".verdict-strip {") !== -1 && css45.indexOf(".rank-badge.lg { font-size: 20px;") !== -1
+    && css45.indexOf(".verdict-year {") !== -1 && css45.indexOf(".result-title {") !== -1
+    && css45.indexOf("nth-of-type") === -1);
+  check("B1: panel has the Copy result button and showResult shows it fresh on every result",
+    panel45.indexOf('id="copy-result"') !== -1 && panel45.indexOf(">Copy result</button>") !== -1
+    && popupJs45.indexOf('copyResultBtn.hidden = false; copyResultBtn.textContent = "Copy result";') !== -1
+    && popupJs45.indexOf("setTimeout(resetCopyResultButton, 2000)") !== -1
+    && popupJs45.indexOf("buildCopyLine(lastShown.data, lastShown.rank, lastShown.sourceName)") !== -1);
+  check("A4: panel has the phase label and count pill inside the progress bar",
+    panel45.indexOf('id="batch-phase"') !== -1 && panel45.indexOf('id="batch-count"') !== -1
+    && panel45.indexOf('<span id="batch-count" class="progress-count" hidden></span>') !== -1);
+  check("A4: runBatch sets checking at the start, SJR around the year fetch, WoS before the pass, done/stopped after",
+    popupJs45.indexOf('setBatchPhase("checking");') !== -1
+    && popupJs45.indexOf('setBatchPhase("sjr", year);') !== -1
+    && popupJs45.indexOf('setBatchPhase("wos");') !== -1
+    && popupJs45.indexOf('setBatchPhase("done");') !== -1
+    && popupJs45.indexOf('setBatchPhase("stopped");') !== -1
+    && popupJs45.indexOf("setBatchProgress(i, rows.length);") !== -1
+    && popupJs45.indexOf("setBatchProgress(p.checked, p.total);") !== -1);
+  check("A4: CSS has the phase label, riding count pill, waiting pulse and a reduced-motion stop",
+    css45.indexOf(".batch-phase {") !== -1 && css45.indexOf(".progress-count {") !== -1
+    && css45.indexOf(".progress.waiting .progress-bar { animation: batch-pulse 1.2s ease-in-out infinite; }") !== -1
+    && css45.indexOf("@keyframes batch-pulse") !== -1
+    && css45.indexOf("@media (prefers-reduced-motion: reduce)") !== -1);
+  check("A4: live state carries phase, count and waiting so the full tab mirrors them",
+    popupJs45.indexOf("phaseLabel: batchPhaseEl ? batchPhaseEl.textContent : \"\",") !== -1
+    && popupJs45.indexOf("countText: batchCountEl ? batchCountEl.textContent : \"\",") !== -1
+    && popupJs45.indexOf("waiting: batchProgressEl ? batchProgressEl.classList.contains(\"waiting\") : false,") !== -1
+    && popupJs45.indexOf("batchProgressEl.classList.toggle(\"waiting\", state.waiting);") !== -1);
+  const live45 = DATA.buildBatchLiveState({ status: "Fetching WoS categories", progressPct: 60, phaseLabel: "Fetching WoS categories", countText: "31 of 53", waiting: true, resultsHidden: false, downloadHidden: true, mjlHidden: true, stopHidden: true, pickerHidden: true, testsetHidden: true, newBatchHidden: true, runDisabled: true, progressHidden: false, finished: false, updatedAt: new Date().toISOString() });
+  check("A4: buildBatchLiveState round-trips phase label, count text and waiting",
+    live45.phaseLabel === "Fetching WoS categories" && live45.countText === "31 of 53" && live45.waiting === true);
+  check("A4: no direct bar-width writes survive outside the progress helpers and the live-state mirror",
+    (popupJs45.match(/batchProgressBarEl\.style\.width = /g) || []).length === 2);
+  delete global.rankingRows;
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
