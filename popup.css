@@ -45,12 +45,14 @@ input::placeholder { color: #8a97a5; }
 /* Checkbox toggle (e.g. "Auto-fetch free data"): inline, not the
    full-width text-input style. */
 .toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; margin: 10px 0 0; }
-.toggle input { width: auto; padding: 0; accent-color: #FF5A1F; }
+.toggle input { width: auto; padding: 0; accent-color: #571B1B; }
 /* Flame Q brand palette: flame orange #FF5A1F, flame top
    #FF9500, flame base #FF2D55, tile top #571B1B, tile base
-   #170707. Primary buttons are flame; the upload button is the
-   main action, so it gets the full flame gradient, taller, and
-   a stronger shadow. */
+   #170707. One flame, one job (A2, 30 Nov 2026): the flame
+   gradient lives on exactly two things, the Look up button
+   and the quartile badge. Every other button is solid
+   burgundy; the upload button is the main action of the batch
+   section, so it stays taller with a stronger shadow. */
 #lookup {
   margin-top: 9px;
   width: 100%;
@@ -95,13 +97,15 @@ input::placeholder { color: #8a97a5; }
   padding: 12px 13px;
   box-shadow: 0 1px 4px rgba(87, 27, 27, 0.08);
 }
-/* 4 px flame gradient rule on the card's top edge (answer-first
-   card, 29 Nov 2026): the negative margins bleed it to the
-   card's inner border edge on both sides. */
+/* 4 px solid burgundy rule on the card's top edge (answer-first
+   card, 29 Nov 2026; A2, 30 Nov 2026: the flame gradient lives
+   only on the Look up button and the Q badge now, so the rule
+   is burgundy). The negative margins bleed it to the card's
+   inner border edge on both sides. */
 .result-rule {
   height: 4px;
   margin: -12px -13px 12px;
-  background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55);
+  background: #571B1B;
   border-radius: 10px 10px 0 0;
 }
 .result-source { margin-bottom: 10px; }
@@ -130,47 +134,52 @@ input::placeholder { color: #8a97a5; }
 .result dd { margin: 0; overflow-wrap: anywhere; }
 /* Hierarchy: journal second after the title heading, the rest plain. */
 .result dd.journal { font-style: italic; color: #571B1B; }
-.result a { color: #FF5A1F; text-decoration: none; }
+.result a { color: #571B1B; text-decoration: none; }
 .result a:hover { text-decoration: underline; }
 
 .foot { margin-top: 12px; color: #8a97a5; font-size: 11.5px; text-align: center; }
 .credit { margin-top: 6px; color: #571b1b; font-size: 12px; font-weight: 700; text-align: center; }
-.credit::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff5a1f; margin-right: 6px; }
+.credit::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #571B1B; margin-right: 6px; }
 
 /* ---------- Phase 2: sections, mode tabs, batch, imports ---------- */
 /* One thin divider between sections: the panel reads as three
    clear groups (single article / batch / imports) instead of one
-   long run of controls. */
-main > section + section { border-top: 1px solid #e6ebf0; padding-top: 2px; }
+   long run of controls. The sections live in .split-main now
+   (A9 split layout, 30 Nov 2026), so the rule is scoped there. */
+.split-main > section + section { border-top: 1px solid #e6ebf0; padding-top: 2px; }
 h2 { font-size: 15px; line-height: 1.3; margin: 22px 0 4px; color: #571B1B; letter-spacing: -0.01em; }
 h2:first-of-type { margin-top: 14px; }
 h3 { font-size: 13.5px; margin: 18px 0 4px; color: #571B1B; }
 .section-desc { margin: 4px 0 10px; color: #5b6b7a; font-size: 12.5px; }
 .mode-desc { margin: 8px 0 8px; color: #5b6b7a; font-size: 12.5px; }
 .mode-desc code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-.mode-tabs { display: flex; gap: 6px; margin-top: 10px; }
+/* One flame, one job (A2, 30 Nov 2026): the mode tabs are a
+   neutral pill container with a burgundy active state. The
+   flame gradient is only the Look up button and the Q badge. */
+.mode-tabs { display: flex; gap: 4px; margin-top: 10px; background: #eef2f5; border-radius: 999px; padding: 4px; }
 .mode-tab {
   flex: 1; min-height: 40px; padding: 10px 6px; font-size: 12.5px; font-weight: 600;
-  color: #FF5A1F; background: #fff; border: 1px solid #FFC9A8;
-  border-radius: 8px; cursor: pointer;
+  color: #5b6b7a; background: transparent; border: none;
+  border-radius: 999px; cursor: pointer;
 }
-.mode-tab.active { background: #FF5A1F; color: #fff; border-color: #FF5A1F; }
+.mode-tab.active { background: #571B1B; color: #fff; }
 .mode-pane { margin-top: 4px; }
 .mode-pane label { margin-top: 8px; }
 .two-col { display: flex; gap: 10px; }
 .two-col > div { flex: 1; min-width: 0; }
 .primary {
   margin-top: 10px; width: 100%; min-height: 42px; padding: 10px; font-size: 14px; font-weight: 600;
-  color: #fff; background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55); border: none; border-radius: 8px; cursor: pointer;
+  color: #fff; background: #571B1B; border: none; border-radius: 8px; cursor: pointer;
   box-shadow: 0 1px 3px rgba(87, 27, 27, 0.25);
 }
 .primary:hover { filter: brightness(0.94); }
 .primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 /* The upload button is the main action of the batch section, so
-   it stands out: full flame gradient, taller, stronger shadow.
-   Every other primary button shares the same flame gradient. */
+   it stands out: taller, stronger shadow. A2, 30 Nov 2026:
+   solid burgundy like every other primary button, no flame
+   gradient — the flame gradient is only the Look up button
+   and the Q badge. */
 #batch-run {
-  background: linear-gradient(135deg, #FF9500, #FF5A1F 55%, #FF2D55);
   min-height: 46px;
   font-size: 15px;
   box-shadow: 0 2px 6px rgba(87, 27, 27, 0.35);
@@ -183,13 +192,14 @@ select {
 }
 select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18); }
 /* File-choose buttons: real buttons, same height and weight
-   everywhere, so every "Choose …" reads as one tap target. */
+   everywhere, so every "Choose …" reads as one tap target.
+   A2, 30 Nov 2026: neutral grey outline pills. */
 .file-label {
   display: inline-flex; align-items: center; min-height: 36px; padding: 8px 16px; font-size: 13px; font-weight: 600;
-  color: #FF5A1F; background: #fff; border: 1px solid #FFC9A8;
+  color: #5b6b7a; background: #fff; border: 1px solid #c3cfda;
   border-radius: 999px; cursor: pointer; margin: 0;
 }
-.file-label:hover { background: #FFE9DE; }
+.file-label:hover { background: #eef2f5; }
 .file-name { font-size: 12.5px; color: #5b6b7a; margin-left: 8px; }
 .batch-controls { margin-top: 8px; }
 .button-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -203,7 +213,7 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
    The pulse stops entirely under reduced motion. */
 .batch-phase { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: #571B1B; }
 .progress { position: relative; margin-top: 10px; height: 8px; background: #dbe4ec; border-radius: 999px; overflow: visible; }
-.progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #FF9500, #FF5A1F 55%, #FF2D55); border-radius: 999px; transition: width 0.2s ease; }
+.progress-bar { height: 100%; width: 0; background: #571B1B; border-radius: 999px; transition: width 0.2s ease; }
 .progress-count {
   position: absolute; top: 50%; left: 0%;
   transform: translate(-50%, -50%);
@@ -251,13 +261,13 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   padding: 8px 14px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #FF5A1F;
+  color: #571B1B;
   background: transparent;
-  border: 1px solid #FFC9A8;
+  border: 1px solid #c3cfda;
   border-radius: 999px;
   cursor: pointer;
 }
-.ghost:hover { background: #FFE9DE; }
+.ghost:hover { background: #f0f3f6; }
 #check-page { margin-top: 10px; }
 
 /* Wide view: full browser tab. Same page, same markup — the layout
@@ -301,7 +311,7 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
    and a preview card that shows a JCR file before it is stored. */
 .linklike {
   background: none; border: none; padding: 0;
-  color: #FF5A1F; font: inherit; font-weight: 700;
+  color: #571B1B; font: inherit; font-weight: 700;
   text-decoration: underline; cursor: pointer;
 }
 .data-section .data-toggle {
@@ -309,7 +319,7 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   font: inherit; font-size: 15px; font-weight: 700; color: #571B1B;
   cursor: pointer; text-align: left;
 }
-.data-section .data-toggle::after { content: " ▸"; color: #FF5A1F; }
+.data-section .data-toggle::after { content: " ▸"; color: #571B1B; }
 .data-section .data-toggle.open::after { content: " ▾"; }
 .data-summary { margin-top: 2px; }
 .batch-problems { margin-top: 14px; }
@@ -346,3 +356,56 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 }
 .preview-table th { color: #5b6b7a; font-weight: 600; }
 .preview-warnings { color: #7a5b00; font-size: 12.5px; }
+
+/* A9 split layout, A3 entrance motion and loading skeleton
+   (30 Nov 2026). No em or en dashes in this block. */
+/* Split: the result nodes live in the single section in the
+   side panel. In a full tab wider than 700 px they move into
+   the right column (popup.js layoutResultColumn), which stays
+   pinned while the left column scrolls. The side panel never
+   splits: the grid and the sticky column are gated on
+   body.fulltab, not just on width. */
+.split { display: block; }
+.split-main { display: block; }
+@media (min-width: 700px) {
+  body.fulltab main { max-width: 1100px; }
+  body.fulltab .split { display: grid; grid-template-columns: 55fr 45fr; gap: 24px; align-items: start; }
+  body.fulltab .result-column { display: block; position: sticky; top: 16px; }
+  /* The right column is narrow: keep the narrow label column
+     so values do not wrap mid-word. */
+  body.fulltab .result dl { grid-template-columns: 104px 1fr; }
+  body.fulltab .result { padding: 14px 15px; }
+  body.fulltab .result-rule { margin: -14px -15px 12px; }
+}
+
+/* Loading skeleton: grey bars where the result card will be,
+   so the layout does not jump when the real card arrives. The
+   bars mirror the card: verdict strip, title, then rows. */
+.skeleton {
+  margin-top: 12px;
+  background: #fff;
+  border: 1px solid #dbe4ec;
+  border-radius: 10px;
+  padding: 12px 13px;
+  box-shadow: 0 1px 4px rgba(87, 27, 27, 0.08);
+}
+.skeleton-bar { height: 14px; border-radius: 6px; background: #e6ebf0; margin-bottom: 10px; }
+.skeleton-bar:last-child { margin-bottom: 0; }
+.skeleton-strip { height: 30px; width: 65%; }
+.skeleton-title { height: 18px; width: 90%; }
+.skeleton-row.short { width: 55%; }
+
+/* Result entrance: the card fades in and rises 6 px over
+   0.25 s, the detail rows stagger in at 30 ms per row (the
+   delay is set inline by showResult), and the verdict badges
+   pop last, scale 0.85 to 1.0 over about 0.3 s with a short
+   spring. Reduced motion shows the final state at once. */
+@keyframes result-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes row-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes badge-pop { from { transform: scale(0.85); } to { transform: scale(1); } }
+.result.enter { animation: result-in 0.25s ease-out both; }
+.result.enter dl > * { animation: row-in 0.25s ease-out both; }
+.result.enter .rank-badge { animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both; }
+@media (prefers-reduced-motion: reduce) {
+  .result.enter, .result.enter dl > *, .result.enter .rank-badge { animation: none; }
+}

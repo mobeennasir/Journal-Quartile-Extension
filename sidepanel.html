@@ -16,6 +16,12 @@
       </div>
     </header>
 
+    <!-- ============ SPLIT (full tab, above 700 px, 30 Nov 2026) ============ -->
+    <!-- In a wide full tab the result nodes move into the right
+         column, pinned while the left scrolls. In the side panel
+         they stay in the single section, right under the form. -->
+    <div class="split">
+    <div class="split-main">
     <!-- ============ SINGLE ARTICLE ============ -->
     <section aria-labelledby="single-heading">
       <h2 id="single-heading">Single article</h2>
@@ -59,6 +65,13 @@
       </div>
 
       <section id="status" class="status" aria-live="polite"></section>
+      <div id="result-skeleton" class="skeleton" hidden aria-hidden="true">
+        <div class="skeleton-bar skeleton-strip"></div>
+        <div class="skeleton-bar skeleton-title"></div>
+        <div class="skeleton-bar skeleton-row"></div>
+        <div class="skeleton-bar skeleton-row"></div>
+        <div class="skeleton-bar skeleton-row short"></div>
+      </div>
       <section id="result" class="result" hidden></section>
       <button id="copy-result" type="button" class="ghost" hidden>Copy result</button>
     </section>
@@ -187,6 +200,9 @@
       <button id="clear-data" type="button" class="ghost danger">Clear all imported data</button>
       </div>
     </section>
+    </div>
+    <div class="result-column" id="result-column" hidden></div>
+    </div>
 
     <footer class="foot">Sources: Crossref, OpenAlex fallback. WoS category and SJR quartile are free. JCR quartile and Impact Factor need an imported JCR file. HEC Y is a fallback from DOAJ or an imported HEC list, never a quartile.</footer>
     <p class="credit">Built by Mobeen Nasir</p>

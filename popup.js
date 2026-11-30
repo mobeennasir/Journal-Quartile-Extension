@@ -24,6 +24,9 @@ const inputEl = document.getElementById("input");
 const lookupBtn = document.getElementById("lookup");
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
+const skeletonEl = document.getElementById("result-skeleton");
+const resultColumnEl = document.getElementById("result-column");
+const singleSectionEl = document.querySelector('section[aria-labelledby="single-heading"]');
 const copyResultBtn = document.getElementById("copy-result");
 const openTabBtn = document.getElementById("open-tab");
 const checkPageBtn = document.getElementById("check-page");
@@ -536,7 +539,18 @@ async function showResult(data, sourceName, opts) {
     verdictStripHtml(data, rank) +
     `<h3 class="result-title">${escapeHtml(data.title || "—")}</h3>` +
     "<dl>" + rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd${k === "Journal" ? ' class="journal"' : ""}>${v}</dd>`).join("") + "</dl>";
+  // Entrance motion (30 Nov 2026): the card fades in and rises
+  // 6 px over 0.25 s, the detail rows stagger in at 30 ms per
+  // row, and the verdict badges pop last. The class is removed
+  // and re-added after a reflow so a repeat lookup replays the
+  // entrance instead of showing the final state at once.
+  if (skeletonEl) skeletonEl.hidden = true;
+  const cells = resultEl.querySelectorAll("dl > *");
+  cells.forEach((el, i) => { el.style.animationDelay = Math.floor(i / 2) * 30 + "ms"; });
   resultEl.hidden = false;
+  resultEl.classList.remove("enter");
+  void resultEl.offsetWidth;
+  resultEl.classList.add("enter");
   lastShown = { data, rank: rankForExport, sourceName };
   // The copy line belongs to this result: show the button with
   // it, labelled fresh, so a stale "Copied" never survives a
@@ -752,6 +766,7 @@ function showError(message) {
   statusEl.classList.add("error");
   resultEl.hidden = true;
   resultEl.innerHTML = "";
+  if (skeletonEl) skeletonEl.hidden = true;
   if (copyResultBtn) copyResultBtn.hidden = true;
 }
 
@@ -761,9 +776,18 @@ function setLoading(loading, message) {
   lookupBtn.textContent = loading ? "Looking up…" : "Look up";
   lookupBtn.setAttribute("aria-busy", loading ? "true" : "false");
   statusEl.classList.toggle("loading", loading);
-  if (loading && message) {
+  // The skeleton replaces the plain "Looking up" status line
+  // while a lookup runs (30 Nov 2026): grey bars where the
+  // result card will be, so the layout does not jump when the
+  // real card arrives. The old result hides with it;
+  // showResult and showError put the skeleton away. The
+  // message is kept for callers that still name the step, but
+  // it is not shown during the load.
+  if (skeletonEl) skeletonEl.hidden = !loading;
+  if (loading) {
     statusEl.classList.remove("error");
-    statusEl.textContent = message;
+    statusEl.textContent = "";
+    if (resultEl) resultEl.hidden = true;
   }
 }
 
@@ -1112,6 +1136,42 @@ function hideOpenTabButtonIfFullTab() {
   }
 }
 hideOpenTabButtonIfFullTab();
+
+// ---------- Full-tab split layout (30 Nov 2026) ----------
+// Above 700 px a full tab splits into two columns, about
+// 55/45: lookup form and batch on the left, the result column
+// pinned on the right (CSS: body.fulltab .split). The side
+// panel never splits. The result nodes (status, skeleton,
+// result, copy button) move between the single section and
+// the right column, so the side panel keeps the result right
+// under the form. matchMedia re-lays out on resize, and the
+// chrome.tabs backup catches a full tab opened without the
+// ?view=fulltab marker.
+const wideMq = window.matchMedia("(min-width: 700px)");
+function layoutResultColumn() {
+  if (!resultColumnEl || !singleSectionEl) return;
+  const nodes = [statusEl, skeletonEl, resultEl, copyResultBtn].filter(Boolean);
+  if (document.body.classList.contains("fulltab") && wideMq.matches) {
+    resultColumnEl.hidden = false;
+    resultColumnEl.append(...nodes);
+  } else {
+    resultColumnEl.hidden = true;
+    singleSectionEl.append(...nodes);
+  }
+}
+if (isFullTabUrl(window.location.href)) document.body.classList.add("fulltab");
+if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.getCurrent) {
+  try {
+    chrome.tabs.getCurrent((tab) => {
+      if (tab && tab.id !== undefined) {
+        document.body.classList.add("fulltab");
+        layoutResultColumn();
+      }
+    });
+  } catch (err) { /* side panel: no full-tab class */ }
+}
+if (wideMq.addEventListener) wideMq.addEventListener("change", layoutResultColumn);
+layoutResultColumn();
 
 if (openTabBtn) {
   openTabBtn.addEventListener("click", () => {

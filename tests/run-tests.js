@@ -524,8 +524,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.11 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.11"
+  check("manifest is 0.4.12 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.12"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -564,15 +564,20 @@ async function main() {
   check("spreadsheet reader rejects other types and names all three",
     popupJs.indexOf("Unsupported file type — use a .csv, .xlsx or .xls file.") !== -1);
   // UI polish: buttons (upload stands out), hierarchy, scanability.
-  check("upload button stands out: flame gradient, taller, stronger shadow",
-    /#batch-run\s*\{[^}]*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)[^}]*min-height:\s*46px[^}]*box-shadow:\s*0 2px 6px/.test(css));
+  // A2 (30 Nov 2026): the flame gradient left the upload
+  // button — it stands out by being taller with a stronger
+  // shadow, in solid burgundy like every other primary button.
+  check("upload button stands out: solid burgundy, taller, stronger shadow, no flame gradient",
+    /#batch-run\s*\{[^}]*min-height:\s*46px[^}]*box-shadow:\s*0 2px 6px/.test(css)
+    && !/#batch-run\s*\{[^}]*linear-gradient/.test(css));
   check("primary buttons share one style with a soft shadow",
     /\.primary\s*\{[^}]*box-shadow:\s*0 1px 3px/.test(css));
   check("file-choose buttons are consistent inline-flex tap targets",
     /\.file-label\s*\{[^}]*display:\s*inline-flex[^}]*min-height:\s*36px/.test(css));
   check("checkbox toggle has its own rule (not the full-width input style)",
     /\.toggle\s*\{[^}]*display:\s*flex/.test(css) && /\.toggle input\s*\{[^}]*width:\s*auto/.test(css));
-  check("sections are divided by a thin rule", css.indexOf("main > section + section") !== -1);
+  // A9 (30 Nov 2026): the sections live in .split-main now.
+  check("sections are divided by a thin rule", css.indexOf(".split-main > section + section") !== -1);
   check("batch table CSS removed with the table (no dead .batch-table rules)",
     css.indexOf(".batch-table") === -1 && css.indexOf(".batch-actions") !== -1);
   check("result card is lifted with a soft shadow", /\.result\s*\{[^}]*box-shadow:\s*0 1px 4px/.test(css));
@@ -641,14 +646,22 @@ async function main() {
   // Flame Q theme: no teal or navy left in the stylesheet.
   check("Flame Q theme: no teal (#0f766e) or navy (#12324f) left in popup.css",
     css.indexOf("#0f766e") === -1 && css.indexOf("#12324f") === -1 && css.indexOf("#0b5e57") === -1);
-  check("Flame Q theme: primary buttons use the flame gradient",
-    /\.primary\s*\{[^}]*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/.test(css));
-  check("Flame Q theme: upload button keeps the flame gradient, taller, stronger shadow",
-    /#batch-run\s*\{[^}]*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)[^}]*min-height:\s*46px[^}]*box-shadow:\s*0 2px 6px/.test(css));
-  check("Flame Q theme: headings use dark burgundy, progress bar is flame",
-    /h1\s*\{[^}]*color:\s*#571B1B/.test(css) && css.indexOf("linear-gradient(90deg, #FF9500, #FF5A1F 55%, #FF2D55)") !== -1);
-  check("Flame Q theme: focus ring and toggle use flame orange",
-    css.indexOf("rgba(255, 90, 31, 0.18)") !== -1 && css.indexOf("accent-color: #FF5A1F") !== -1);
+  // A2 (30 Nov 2026) supersedes the flame-gradient button
+  // rules below: the gradient lives only on the Look up button
+  // and the Q badge. Primary buttons, the upload button, the
+  // progress bar and the card rule are solid burgundy; the
+  // toggle accent is burgundy; only the focus ring keeps a
+  // soft flame tint.
+  check("Flame Q theme: primary buttons are solid burgundy, not flame gradient",
+    /\.primary\s*\{[^}]*background:\s*#571B1B/.test(css));
+  check("Flame Q theme: upload button keeps taller size and stronger shadow, no flame gradient",
+    /#batch-run\s*\{[^}]*min-height:\s*46px[^}]*box-shadow:\s*0 2px 6px/.test(css)
+    && !/#batch-run\s*\{[^}]*linear-gradient/.test(css));
+  check("Flame Q theme: headings use dark burgundy, progress bar is solid burgundy",
+    /h1\s*\{[^}]*color:\s*#571B1B/.test(css) && /\.progress-bar\s*\{[^}]*background:\s*#571B1B/.test(css));
+  check("Flame Q theme: focus ring keeps a soft flame tint, toggle accent is burgundy",
+    css.indexOf("rgba(255, 90, 31, 0.18)") !== -1 && css.indexOf("accent-color: #571B1B") !== -1
+    && css.indexOf("accent-color: #FF5A1F") === -1);
 
   console.log("== 24. SJR fetch fix: in-tab CSV fetch, challenge polling, manual download button (27 Nov 2026) ==");
   // ROOT CAUSE (verified live from this VM): the SJR home page
@@ -1361,8 +1374,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.11, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.11"
+  check("manifest is MV3, version 0.4.12, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.12"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1375,8 +1388,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.11 and has no em or en dashes",
-    readme34.indexOf("0.4.11") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.12 and has no em or en dashes",
+    readme34.indexOf("0.4.12") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1676,8 +1689,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.11",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.11");
+  check("manifest: doaj.org host permission added, version 0.4.12",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.12");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2898,6 +2911,99 @@ async function main() {
   check("46: no em or en dashes in the panel HTML or the new CSS",
     panel46.indexOf("—") === -1 && panel46.indexOf("–") === -1
     && cssNew46.indexOf("—") === -1 && cssNew46.indexOf("–") === -1);
+
+  console.log("== 47. Full-tab split layout (A9), one flame one job (A2), entrance motion and loading skeleton (A3) (30 Nov 2026) ==");
+  // A9: above 700 px a full tab splits 55/45, lookup form and
+  // batch on the left, the result column pinned on the right.
+  // The side panel never splits. A2: the flame gradient lives
+  // on exactly two things, the Look up button and the Q badge;
+  // everything else flame is demoted to neutral or burgundy.
+  // A3: the result card rises in with staggered rows and a
+  // badge pop, and a skeleton card replaces the "Looking up"
+  // status line while a lookup runs.
+  const popupJs47 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css47 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  const panel47 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  check("A9: panel has the split wrapper, the three sections in the left column, and a hidden result column after them",
+    panel47.indexOf('<div class="split">') !== -1
+    && panel47.indexOf('<div class="split-main">') !== -1
+    && panel47.indexOf('id="result-column" hidden') !== -1
+    && panel47.indexOf('id="single-heading"') < panel47.indexOf('id="batch-heading"')
+    && panel47.indexOf('id="batch-heading"') < panel47.indexOf('id="data-heading"')
+    && panel47.indexOf('id="data-heading"') < panel47.indexOf('id="result-column"'));
+  check("A9: split grid is 55/45 above 700 px in a full tab only, single column otherwise",
+    /body\.fulltab \.split\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*55fr 45fr/.test(css47)
+    && /\.split\s*\{\s*display:\s*block;\s*\}/.test(css47));
+  check("A9: result column is pinned while the left column scrolls, with narrow labels in the split",
+    /body\.fulltab \.result-column\s*\{[^}]*position:\s*sticky[^}]*top:\s*16px/.test(css47)
+    && /body\.fulltab \.result dl\s*\{[^}]*grid-template-columns:\s*104px 1fr/.test(css47));
+  check("A9: popup moves the result nodes into the column in a wide full tab and back otherwise, on resize too",
+    popupJs47.indexOf("function layoutResultColumn() {") !== -1
+    && popupJs47.indexOf('document.body.classList.contains("fulltab") && wideMq.matches') !== -1
+    && popupJs47.indexOf("resultColumnEl.append(...nodes);") !== -1
+    && popupJs47.indexOf("singleSectionEl.append(...nodes);") !== -1
+    && popupJs47.indexOf('document.body.classList.add("fulltab")') !== -1
+    && popupJs47.indexOf('window.matchMedia("(min-width: 700px)")') !== -1
+    && popupJs47.indexOf('wideMq.addEventListener("change", layoutResultColumn)') !== -1);
+  check("A9: the moved nodes are the status line, the skeleton, the result card and the copy button",
+    popupJs47.indexOf("const nodes = [statusEl, skeletonEl, resultEl, copyResultBtn].filter(Boolean);") !== -1);
+  const flame47 = (css47.match(/linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/g) || []).length;
+  check("A2: exactly two flame-gradient surfaces remain, the Look up button and the Q badge",
+    flame47 === 2
+    && /#lookup\s*\{[^}]*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/.test(css47)
+    && /\.rank-badge\.flame\s*\{\s*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/.test(css47)
+    && css47.indexOf("linear-gradient(90deg") === -1);
+  check("A2: mode tabs are a neutral pill container with a burgundy active state, no flame",
+    /\.mode-tabs\s*\{[^}]*background:\s*#eef2f5[^}]*border-radius:\s*999px/.test(css47)
+    && /\.mode-tab\.active\s*\{\s*background:\s*#571B1B;\s*color:\s*#fff;/.test(css47)
+    && !/\.mode-tab\s*\{[^}]*#FF5A1F/.test(css47));
+  check("A2: file-choose labels are neutral grey outline pills, links and the retry link are burgundy",
+    /\.file-label\s*\{[^}]*color:\s*#5b6b7a[^}]*border:\s*1px solid #c3cfda/.test(css47)
+    && !/\.file-label\s*\{[^}]*#FF5A1F/.test(css47)
+    && /\.result a\s*\{\s*color:\s*#571B1B/.test(css47)
+    && /\.linklike\s*\{[^}]*color:\s*#571B1B/.test(css47));
+  check("A2: ghost buttons are burgundy on neutral, toggle accent is burgundy, focus ring stays a soft flame tint",
+    /\.ghost\s*\{[^}]*color:\s*#571B1B[^}]*border:\s*1px solid #c3cfda/.test(css47)
+    && css47.indexOf("accent-color: #571B1B") !== -1
+    && css47.indexOf("accent-color: #FF5A1F") === -1
+    && css47.indexOf("rgba(255, 90, 31, 0.18)") !== -1);
+  check("A2: progress bar and card rule are solid burgundy, not gradient",
+    /\.progress-bar\s*\{[^}]*background:\s*#571B1B/.test(css47)
+    && /\.result-rule\s*\{[^}]*background:\s*#571B1B/.test(css47));
+  check("A3: panel has the skeleton between the status line and the result card, with strip, title and row bars",
+    panel47.indexOf('id="result-skeleton"') !== -1
+    && panel47.indexOf('id="result-skeleton"') > panel47.indexOf('id="status"')
+    && panel47.indexOf('id="result-skeleton"') < panel47.indexOf('id="result"')
+    && panel47.indexOf("skeleton-strip") !== -1 && panel47.indexOf("skeleton-title") !== -1
+    && panel47.indexOf("skeleton-row") !== -1);
+  const setLoading47 = popupJs47.slice(popupJs47.indexOf("function setLoading"), popupJs47.indexOf("async function fetchJson"));
+  check("A3: setLoading shows the skeleton, hides the old result and clears the status line it replaces",
+    setLoading47.indexOf("skeletonEl.hidden = !loading;") !== -1
+    && setLoading47.indexOf('statusEl.textContent = "";') !== -1
+    && setLoading47.indexOf("if (resultEl) resultEl.hidden = true;") !== -1);
+  check("A3: showResult hides the skeleton and replays the entrance; showError puts the skeleton away",
+    popupJs47.indexOf('resultEl.classList.add("enter");') !== -1
+    && popupJs47.indexOf("void resultEl.offsetWidth;") !== -1
+    && popupJs47.indexOf('resultEl.classList.remove("enter");') !== -1
+    && popupJs47.indexOf("if (skeletonEl) skeletonEl.hidden = true;") !== -1);
+  check("A3: detail rows stagger at 30 ms per row",
+    popupJs47.indexOf("Math.floor(i / 2) * 30") !== -1
+    && popupJs47.indexOf('el.style.animationDelay = Math.floor(i / 2) * 30 + "ms";') !== -1);
+  check("A3: CSS keyframes match the spec, card rises 6 px in 0.25 s, badges pop from 0.85 in 0.3 s",
+    css47.indexOf("@keyframes result-in") !== -1 && css47.indexOf("translateY(6px)") !== -1
+    && css47.indexOf("@keyframes badge-pop") !== -1 && css47.indexOf("scale(0.85)") !== -1
+    && /\.result\.enter\s*\{\s*animation:\s*result-in 0\.25s ease-out both;/.test(css47)
+    && /\.result\.enter \.rank-badge\s*\{\s*animation:\s*badge-pop 0\.3s cubic-bezier\(0\.34, 1\.56, 0\.64, 1\) 0\.15s both;/.test(css47));
+  check("A3: reduced motion shows the final state with no animation",
+    css47.indexOf("@media (prefers-reduced-motion: reduce)") !== -1
+    && /\.result\.enter, \.result\.enter dl > \*, \.result\.enter \.rank-badge\s*\{\s*animation:\s*none;/.test(css47));
+  // The panel HTML has no em or en dashes at all; the CSS has
+  // one pre-existing em dash in an old comment, so the check
+  // scopes to the block this round appended.
+  const cssNew47 = css47.slice(css47.indexOf("/* A9 split layout"));
+  check("47: no em or en dashes in the panel HTML or the new CSS",
+    panel47.indexOf("—") === -1 && panel47.indexOf("–") === -1
+    && cssNew47.indexOf("—") === -1 && cssNew47.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
