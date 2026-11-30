@@ -294,3 +294,55 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 @media (min-width: 1100px) {
   main { max-width: 960px; }
 }
+
+/* Problems-only list, collapsed Data section, JCR preview
+   (30 Nov 2026). Minimal text, function first: a short list
+   of the rows that need a human, one collapsed import section,
+   and a preview card that shows a JCR file before it is stored. */
+.linklike {
+  background: none; border: none; padding: 0;
+  color: #FF5A1F; font: inherit; font-weight: 700;
+  text-decoration: underline; cursor: pointer;
+}
+.data-section .data-toggle {
+  background: none; border: none; padding: 0;
+  font: inherit; font-size: 15px; font-weight: 700; color: #571B1B;
+  cursor: pointer; text-align: left;
+}
+.data-section .data-toggle::after { content: " ▸"; color: #FF5A1F; }
+.data-section .data-toggle.open::after { content: " ▾"; }
+.data-summary { margin-top: 2px; }
+.batch-problems { margin-top: 14px; }
+.problems-heading { font-weight: 700; color: #571B1B; margin: 0 0 8px; }
+.problem-item {
+  border: 1px solid #e6ebf0; border-radius: 10px;
+  padding: 10px 12px; margin-top: 8px; background: #fff;
+}
+.problem-title { font-weight: 600; margin: 0; }
+.problem-meta { color: #5b6b7a; font-size: 12px; margin: 2px 0 0; }
+.problem-reason { margin: 6px 0 0; font-size: 13px; }
+.problem-fix { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.problem-doi {
+  flex: 1; min-width: 160px;
+  padding: 8px 10px; font-size: 13px;
+  border: 1px solid #dbe4ec; border-radius: 8px;
+}
+.problem-fix .ghost {
+  min-height: 34px; padding: 6px 14px; font-size: 12.5px;
+  margin: 0; width: auto; flex-shrink: 0;
+}
+.problem-status { font-size: 12.5px; color: #5b6b7a; }
+.preview {
+  border: 1px solid #e6ebf0; border-radius: 10px;
+  padding: 10px 12px; margin-top: 10px; background: #fff;
+}
+.preview-title { font-weight: 700; margin: 0 0 6px; }
+.preview p { margin: 6px 0; }
+.preview-file + .preview-file { margin-top: 12px; border-top: 1px solid #e6ebf0; padding-top: 10px; }
+.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.preview-table th, .preview-table td {
+  text-align: left; padding: 4px 8px 4px 0;
+  border-bottom: 1px solid #f0f3f6;
+}
+.preview-table th { color: #5b6b7a; font-weight: 600; }
+.preview-warnings { color: #7a5b00; font-size: 12.5px; }

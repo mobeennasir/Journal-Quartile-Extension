@@ -231,7 +231,7 @@ async function main() {
     "Import JCR data",
     "Import SJR data",
     "Import WoS journal list",
-    "Look up", "Upload and check all articles", "Import JCR file",
+    "Look up", "Upload and check all articles", "Import these rows",
     "Download results as CSV", "Use the Naqqash test set (67 articles)",
     "Data year this export covers",
   ];
@@ -337,7 +337,7 @@ async function main() {
   check("no long WoS explanation left", panelHtml.indexOf("Master Journal List export (CSV)") === -1);
   check("no Check-this-page hint paragraph left", panelHtml.indexOf("Already on the article page?") === -1);
   check("short batch heading present", panelHtml.indexOf("Upload a list (Excel / CSV)") !== -1);
-  check("short JCR heading present", panelHtml.indexOf("<h2 id=\"jcr-heading\">Import JCR data</h2>") !== -1);
+  check("short JCR heading present", panelHtml.indexOf("<h3 id=\"jcr-heading\">Import JCR data</h3>") !== -1);
   check("result labels kept: JCR quartile with year", popupJs.indexOf("JCR quartile (\" + year + \")") !== -1);
   check("result labels kept: SJR fallback NOT JCR", popupJs.indexOf("SJR quartile — fallback, NOT JCR") !== -1);
 
@@ -524,8 +524,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.10 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.10"
+  check("manifest is 0.4.11 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.11"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1361,8 +1361,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.10, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.10"
+  check("manifest is MV3, version 0.4.11, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.11"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1375,8 +1375,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.10 and has no em or en dashes",
-    readme34.indexOf("0.4.10") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.11 and has no em or en dashes",
+    readme34.indexOf("0.4.11") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1676,8 +1676,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.10",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.10");
+  check("manifest: doaj.org host permission added, version 0.4.11",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.11");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2756,7 +2756,7 @@ async function main() {
     && popupJs45.indexOf('setBatchPhase("wos");') !== -1
     && popupJs45.indexOf('setBatchPhase("done");') !== -1
     && popupJs45.indexOf('setBatchPhase("stopped");') !== -1
-    && popupJs45.indexOf("setBatchProgress(i, rows.length);") !== -1
+    && popupJs45.indexOf("setBatchProgress(i + 1, rows.length);") !== -1
     && popupJs45.indexOf("setBatchProgress(p.checked, p.total);") !== -1);
   check("A4: CSS has the phase label, riding count pill, waiting pulse and a reduced-motion stop",
     css45.indexOf(".batch-phase {") !== -1 && css45.indexOf(".progress-count {") !== -1
@@ -2774,6 +2774,130 @@ async function main() {
   check("A4: no direct bar-width writes survive outside the progress helpers and the live-state mirror",
     (popupJs45.match(/batchProgressBarEl\.style\.width = /g) || []).length === 2);
   delete global.rankingRows;
+
+  console.log("== 46. A4 pill fix, problems-only list (B4), collapsed Data section (A6), guiding empty states (A5), JCR import preview (B5) (30 Nov 2026) ==");
+  // Pill: the count pill shows the article being checked, not
+  // the finished count, so it always agrees with the status
+  // line ("Checking article 11 of 65", pill "11 of 65").
+  // B4: after a batch finishes, only the not-found rows show,
+  // each with its reason and a Paste DOI re-check. A6: the four
+  // import blocks plus the auto-fetch toggle sit behind one
+  // collapsed "Data and imports" section with a one-line
+  // summary. A5: dead-end status lines name the next action.
+  // B5: a JCR file is parsed and previewed before anything is
+  // stored; "Import these rows" commits what the preview shows.
+  const popupJs46 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css46 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  const panel46 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  check("A4 pill: progress is set to the in-progress row at row start and at batch start, never to the finished count",
+    popupJs46.indexOf("setBatchProgress(i + 1, rows.length);") !== -1
+    && popupJs46.indexOf("setBatchProgress(Math.min(startIndex + 1, rows.length), rows.length);") !== -1
+    && popupJs46.indexOf("setBatchProgress(i, rows.length);") === -1
+    && popupJs46.indexOf("setBatchProgress(startIndex, rows.length);") === -1);
+  check("A4 pill: batchCountText is still the pill text helper",
+    DATA.batchCountText(11, 65) === "11 of 65");
+  const problems46Results = [
+    { status: "not-found", title: "Achromobacter sp. FB-14 harboring ACC deaminase activity", journal: "Brazilian Journal of Microbiology", year: "2020", note: "Not found — no title match (best 0.31 overlap, needs 0.40)", notFoundKind: "no-title-match" },
+    { status: "found", title: "Microorganisms paper", journal: "Microorganisms", year: "2023", note: "Found by DOI", rank: { source: "SJR", quartile: "Q2", wosCategory: "W" } },
+    { status: "duplicate", title: "Same paper again", journal: "Microorganisms", year: "2023", note: "Same article as row 2 (same DOI)", rank: { source: "SJR", quartile: "Q2", wosCategory: "W" } },
+    { status: "not-found", title: "Network paper", journal: "Some Journal", year: "2021", note: "Network error: could not reach Crossref", notFoundKind: "network" },
+  ];
+  const problems46 = DATA.batchProblemRows(problems46Results);
+  check("B4: problems list shows only not-found rows, with index, title, journal, year and reason",
+    problems46.length === 2
+    && problems46[0].index === 0 && problems46[0].title.indexOf("Achromobacter") === 0
+    && problems46[0].reason === "no title match (best 0.31 overlap, needs 0.40)"
+    && problems46[0].journal === "Brazilian Journal of Microbiology" && problems46[0].year === "2020"
+    && problems46[1].index === 3 && problems46[1].kind === "network");
+  check("B4: problemRowReason strips the Not found prefix and keeps other notes as-is",
+    DATA.problemRowReason(problems46Results[0]) === "no title match (best 0.31 overlap, needs 0.40)"
+    && DATA.problemRowReason(problems46Results[3]) === "Network error: could not reach Crossref"
+    && DATA.problemRowReason({ note: "", notFoundKind: "no-doi-or-title" }) === "row has no DOI and no title to search"
+    && DATA.problemRowReason(null) === "");
+  check("B4: panel has the problems list after the results, runBatch hides it at start and renders it at finish",
+    panel46.indexOf('id="batch-problems"') !== -1
+    && panel46.indexOf('id="batch-problems"') > panel46.indexOf('id="batch-results"')
+    && popupJs46.indexOf("renderBatchProblems(batchResults);") !== -1
+    && popupJs46.indexOf('batchProblemsEl.hidden = true; batchProblemsEl.innerHTML = "";') !== -1);
+  check("B4: each problem row has a Paste DOI field and a Re-check button wired to recheckProblemRow",
+    popupJs46.indexOf('input.placeholder = "Paste DOI";') !== -1
+    && popupJs46.indexOf('btn.textContent = "Re-check";') !== -1
+    && popupJs46.indexOf("await recheckProblemRow(p.index, input.value.trim(), status);") !== -1
+    && popupJs46.indexOf("function recheckProblemRow(index, doiText, statusEl) {") !== -1);
+  check("B4: re-check resolves by DOI then title, rebuilds the row, enriches WoS and re-renders the list",
+    popupJs46.indexOf("await fetchArticleByDoi(doi);") !== -1
+    && popupJs46.indexOf("await fetchArticleByTitle(title, journal, year);") !== -1
+    && popupJs46.indexOf('batchRowToResult(row || { title, journal, year, doi }, article, rank, article.resolvedBy || "Found by DOI", sjrState)') !== -1
+    && popupJs46.indexOf("await fetchBatchWoSCategories();") !== -1);
+  check("B4: CSS styles the problems list, the DOI field and the Re-check button",
+    css46.indexOf(".batch-problems {") !== -1 && css46.indexOf(".problem-item {") !== -1
+    && css46.indexOf(".problem-doi {") !== -1 && css46.indexOf(".problem-fix .ghost {") !== -1);
+  const now46 = new Date().toISOString();
+  check("A6: Data section summary names what is stored in one line",
+    DATA.dataSummaryText(null) === "JCR: none imported. SJR: none imported. WoS: none stored."
+    && DATA.dataSummaryText({ jcrRows: 0, sjrFiles: [{ year: 2013, importedAt: now46 }, { year: 2015, importedAt: now46 }, { year: 2025, importedAt: now46 }], mjlRows: 40 }) === "JCR: none imported. SJR: saved for 2013 to 2025. WoS: 40 journals stored."
+    && DATA.dataSummaryText({ jcrRows: 120, sjrFiles: [{ year: 2025, importedAt: now46 }], mjlRows: 0 }) === "JCR: 120 rows. SJR: saved for 2025. WoS: none stored.");
+  check("A6: panel has the collapsed Data and imports section with toggle, summary and hidden body",
+    panel46.indexOf('id="data-toggle"') !== -1 && panel46.indexOf(">Data and imports</button>") !== -1
+    && panel46.indexOf('id="data-summary"') !== -1 && panel46.indexOf('id="data-body" hidden') !== -1);
+  check("A6: all four import blocks and the auto-fetch toggle live inside the Data body, and the open state is remembered",
+    panel46.indexOf('id="jcr-file"') > panel46.indexOf('id="data-body"')
+    && panel46.indexOf('id="sjr-file"') > panel46.indexOf('id="data-body"')
+    && panel46.indexOf('id="mjl-file"') > panel46.indexOf('id="data-body"')
+    && panel46.indexOf('id="hec-file"') > panel46.indexOf('id="data-body"')
+    && panel46.indexOf('id="auto-fetch"') > panel46.indexOf('id="data-body"')
+    && popupJs46.indexOf("chrome.storage.local.set({ dataSectionOpen: open })") !== -1
+    && popupJs46.indexOf('chrome.storage.local.get("dataSectionOpen"') !== -1
+    && popupJs46.indexOf("dataBodyEl.hidden = !open;") !== -1
+    && popupJs46.indexOf("dataSummaryEl.hidden = open;") !== -1);
+  check("A6: CSS styles the Data toggle with an open/closed marker",
+    css46.indexOf(".data-section .data-toggle {") !== -1
+    && css46.indexOf('.data-section .data-toggle.open::after { content: " ▾"; }') !== -1);
+  check("A5: JCR empty state names the next action and sits above the Import these rows button",
+    panel46.indexOf("No JCR data yet. Import a JCR export to see quartiles and Impact Factors.") !== -1
+    && panel46.indexOf('id="jcr-status"') < panel46.indexOf('id="jcr-import"')
+    && panel46.indexOf(">Import these rows</button>") !== -1);
+  check("A5: Run hint says Choose a file to start and shows only while Run is disabled for want of a file",
+    panel46.indexOf('id="batch-run-hint"') !== -1 && panel46.indexOf(">Choose a file to start.</p>") !== -1
+    && popupJs46.indexOf("batchRunHintEl.hidden = !(state.runDisabled && !batchRunning && needsFile);") !== -1);
+  check("A5: the WoS list-could-not-be-read row gains a one-tap Retry link that re-runs the check",
+    popupJs46.indexOf('id="wos-retry"') !== -1
+    && popupJs46.indexOf('retryBtn.addEventListener("click", () => { updateWosCategory(data, rank); });') !== -1
+    && popupJs46.indexOf("Unknown — WoS list could not be read") !== -1);
+  const jcrPreviewCsv46 = "Journal name,Journal ISSN,2025 JIF,2025 JIF Quartile\nMicroorganisms,2076-2607,4.2,Q1\nBiology and Fertility of Soils,0178-2762,5.1,Q1\nNo Rank Journal,1234-5678,,\n,,,\n";
+  const parsed46 = DATA.parseJcrText(jcrPreviewCsv46, { editionYear: 2025, fileName: "jcr-2025.csv" });
+  check("B5: JCR parse reports rows read and rows skipped with reasons for the preview",
+    parsed46.rows.length === 2 && parsed46.skipped === 1
+    && parsed46.skippedReasons && parsed46.skippedReasons.noValue === 1
+    && parsed46.rows[0].issn === "20762607" && parsed46.rows[0].quartile === "Q1" && parsed46.rows[0].jif === 4.2
+    && parsed46.rows[1].issn === "01782762");
+  check("B5: preview year check passes for the selected year, refuses a single-year file for another year, never refuses a multi-year file",
+    DATA.jcrPreviewYearOk(parsed46.rows, 2025).ok === true
+    && DATA.jcrPreviewYearOk(parsed46.rows, 2024).ok === false
+    && DATA.jcrPreviewYearOk(parsed46.rows, 2024).years.join(",") === "2025"
+    && DATA.jcrPreviewYearOk([{ year: 2024 }, { year: 2025 }], 2024).ok === true
+    && DATA.jcrPreviewYearOk([], 2025).ok === true);
+  check("B5: choosing a JCR file builds a preview of the first 5 rows, and Import these rows commits only previewed rows",
+    panel46.indexOf('id="jcr-preview"') !== -1
+    && popupJs46.indexOf("await buildJcrPreview();") !== -1
+    && popupJs46.indexOf("function renderJcrPreview() {") !== -1
+    && popupJs46.indexOf("f.parsed.rows.slice(0, 5)") !== -1
+    && popupJs46.indexOf("const ready = jcrPreviewFiles.filter((f) => f.ok && f.parsed.rows.length);") !== -1
+    && popupJs46.indexOf("is selected. Change the year or choose another file.") !== -1
+    && popupJs46.indexOf("No usable rows found. Check the file is a JCR export with ISSN, quartile and Impact Factor columns.") !== -1);
+  check("B5: after a commit the preview is consumed so a second tap cannot import the same rows again",
+    popupJs46.indexOf("jcrPreviewFiles = [];") !== -1
+    && popupJs46.indexOf('jcrFileEl.value = "";') !== -1);
+  check("B5: CSS styles the preview card and its sample table",
+    css46.indexOf(".preview {") !== -1 && css46.indexOf(".preview-table {") !== -1
+    && css46.indexOf(".preview-title {") !== -1);
+  // The panel HTML has no em or en dashes at all; the CSS has
+  // one pre-existing em dash in an old comment, so the check
+  // scopes to the block this round appended.
+  const cssNew46 = css46.slice(css46.indexOf("/* Problems-only list"));
+  check("46: no em or en dashes in the panel HTML or the new CSS",
+    panel46.indexOf("—") === -1 && panel46.indexOf("–") === -1
+    && cssNew46.indexOf("—") === -1 && cssNew46.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

@@ -75,6 +75,12 @@ const batchMjlBtn = document.getElementById("batch-mjl");
 const batchMjlNoteEl = document.getElementById("batch-mjl-note");
 const batchStopBtn = document.getElementById("batch-stop");
 const batchNewBtn = document.getElementById("batch-new");
+const batchRunHintEl = document.getElementById("batch-run-hint");
+const batchProblemsEl = document.getElementById("batch-problems");
+const dataToggleBtn = document.getElementById("data-toggle");
+const dataBodyEl = document.getElementById("data-body");
+const dataSummaryEl = document.getElementById("data-summary");
+const jcrPreviewEl = document.getElementById("jcr-preview");
 
 // Last article shown, for the "Get WoS category (free)" retry.
 let lastShown = null;
@@ -725,11 +731,19 @@ async function updateWosCategory(data, rank) {
     return;
   }
   if (slotNow) {
-    slotNow.textContent = res && res.notIndexed
-      ? "Not in the WoS list"
-      : res && res.error === "blocked"
-      ? "Unknown — WoS site blocked the check"
-      : "Unknown — WoS list could not be read";
+    if (res && res.notIndexed) {
+      slotNow.textContent = "Not in the WoS list";
+    } else if (res && res.error === "blocked") {
+      slotNow.textContent = "Unknown — WoS site blocked the check";
+    } else {
+      // "Unknown — WoS list could not be read" gets a one-tap
+      // retry in the same slot (30 Nov 2026): the check itself
+      // failed, so trying again is the next step. Not-indexed
+      // is a definitive answer and gets no retry.
+      slotNow.innerHTML = 'Unknown — WoS list could not be read <button type="button" class="linklike" id="wos-retry">Retry</button>';
+      const retryBtn = slotNow.querySelector("#wos-retry");
+      if (retryBtn) retryBtn.addEventListener("click", () => { updateWosCategory(data, rank); });
+    }
   }
 }
 
@@ -1194,7 +1208,7 @@ function refreshImportStatus() {
       jcrStatusEl.textContent = `JCR data: ${meta.jcrRows} rows. ${editions}. Uploaded ${jcrImportedAt ? new Date(jcrImportedAt).toLocaleDateString() : "—"}. Valid until the next JCR release (${expiry}${jcrLeft ? ", " + jcrLeft : ""}).`;
       jcrStatusEl.classList.remove("error");
     } else {
-      jcrStatusEl.textContent = "No JCR data imported yet.";
+      jcrStatusEl.textContent = "No JCR data yet. Import a JCR export to see quartiles and Impact Factors.";
     }
     sjrStatusEl.textContent = DATA.sjrStatusText(meta);
     // Auto-saved categories (per-article checks) are not a list
@@ -1204,6 +1218,10 @@ function refreshImportStatus() {
     // (See DATA.mjlStatusText / DATA.hecStatusText.)
     mjlStatusEl.textContent = DATA.mjlStatusText(meta);
     hecStatusEl.textContent = DATA.hecStatusText(meta);
+    // The collapsed "Data and imports" summary (30 Nov 2026):
+    // one line saying what is stored, refreshed whenever the
+    // import status is.
+    if (dataSummaryEl) dataSummaryEl.textContent = DATA.dataSummaryText(meta);
     renderFreeDataStatus(meta);
   }).catch(() => { /* status stays as the default text */ });
 }
@@ -1244,18 +1262,135 @@ function renderFreeDataStatus(meta) {
   }
 }
 
-jcrFileEl.addEventListener("change", () => {
+// ---------- Data and imports section (30 Nov 2026) ----------
+// The four import blocks plus the auto-fetch toggle sit behind
+// one collapsed section, so the panel opens on Single article
+// and Batch only. Collapsed by default; the open state is
+// remembered in chrome.storage.local across panel opens.
+function setDataSectionOpen(open) {
+  if (dataBodyEl) dataBodyEl.hidden = !open;
+  if (dataSummaryEl) dataSummaryEl.hidden = open;
+  if (dataToggleBtn) {
+    dataToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    dataToggleBtn.classList.toggle("open", open);
+  }
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    try { chrome.storage.local.set({ dataSectionOpen: open }); } catch (err) { /* best-effort */ }
+  }
+}
+if (dataToggleBtn) {
+  dataToggleBtn.addEventListener("click", () => {
+    setDataSectionOpen(!dataBodyEl || dataBodyEl.hidden);
+  });
+}
+if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+  try {
+    chrome.storage.local.get("dataSectionOpen", (r) => {
+      setDataSectionOpen(!!(r && r.dataSectionOpen));
+    });
+  } catch (err) { /* collapsed by default */ }
+}
+
+// ---------- JCR import preview (30 Nov 2026) ----------
+// Choosing a JCR file parses it and shows a preview card
+// BEFORE anything is stored: file name, data year, rows read,
+// rows skipped with reasons, and the first 5 parsed rows.
+// "Import these rows" commits what the preview shows. A file
+// whose rows all carry one year different from the selected
+// year is refused in the preview, and a file with no usable
+// rows is refused too. Nothing is stored until the button
+// is tapped.
+let jcrPreviewFiles = []; // [{ fileName, parsed, ok, refuseReason, editionYear }]
+
+function jcrSkippedReasonsText(parsed) {
+  const r = (parsed && parsed.skippedReasons) || {};
+  const parts = [];
+  if (r.noKey) parts.push(r.noKey + " no ISSN or journal");
+  if (r.noYear) parts.push(r.noYear + " no year");
+  if (r.noValue) parts.push(r.noValue + " no quartile or Impact Factor");
+  return parts.length ? " (" + parts.join(", ") + ")" : "";
+}
+
+function renderJcrPreview() {
+  if (!jcrPreviewEl) return;
+  if (!jcrPreviewFiles.length) {
+    jcrPreviewEl.hidden = true;
+    jcrPreviewEl.innerHTML = "";
+    return;
+  }
+  jcrPreviewEl.hidden = false;
+  jcrPreviewEl.innerHTML = jcrPreviewFiles.map((f) => {
+    const head = `<p class="preview-title">${escapeHtml(f.fileName)} (${f.editionYear} data)</p>`;
+    if (!f.ok) {
+      return `<div class="preview-file">${head}<p class="status error">${escapeHtml(f.refuseReason)}</p>${f.parsed.warnings.length ? `<p class="preview-warnings">${escapeHtml(f.parsed.warnings.join(" "))}</p>` : ""}</div>`;
+    }
+    const sample = f.parsed.rows.slice(0, 5).map((row) => `<tr><td>${escapeHtml(DATA.formatIssn(row.issn) || "—")}</td><td>${escapeHtml(row.quartile || "—")}</td><td>${row.jif !== null && row.jif !== undefined ? escapeHtml(String(row.jif)) : "—"}</td></tr>`).join("");
+    return `<div class="preview-file">${head}<p>${f.parsed.rows.length} rows read. ${f.parsed.skipped} skipped${jcrSkippedReasonsText(f.parsed)}.</p>` +
+      `<table class="preview-table"><thead><tr><th>ISSN</th><th>Quartile</th><th>Impact Factor</th></tr></thead><tbody>${sample}</tbody></table>` +
+      (f.parsed.warnings.length ? `<p class="preview-warnings">${escapeHtml(f.parsed.warnings.join(" "))}</p>` : "") +
+      `</div>`;
+  }).join("");
+  jcrImportBtn.disabled = !jcrPreviewFiles.some((f) => f.ok && f.parsed.rows.length);
+}
+
+async function buildJcrPreview() {
+  const files = Array.from(jcrFileEl.files || []);
+  const editionYear = parseInt(jcrYearEl.value, 10);
+  jcrPreviewFiles = [];
+  if (!files.length) {
+    renderJcrPreview();
+    jcrImportBtn.disabled = true;
+    return;
+  }
+  for (const file of files) {
+    try {
+      const text = await readSpreadsheetFile(file);
+      const parsed = DATA.parseJcrText(text, { editionYear, fileName: file.name });
+      const yearCheck = DATA.jcrPreviewYearOk(parsed.rows, editionYear);
+      let ok = true, refuseReason = "";
+      if (!parsed.rows.length) {
+        ok = false;
+        refuseReason = "No usable rows found. Check the file is a JCR export with ISSN, quartile and Impact Factor columns.";
+      } else if (!yearCheck.ok) {
+        ok = false;
+        refuseReason = "This file covers data year " + yearCheck.years[0] + ", but " + editionYear + " is selected. Change the year or choose another file.";
+      }
+      jcrPreviewFiles.push({ fileName: file.name, parsed, ok, refuseReason, editionYear });
+    } catch (err) {
+      jcrPreviewFiles.push({ fileName: file.name, parsed: { rows: [], skipped: 0, skippedReasons: { noKey: 0, noYear: 0, noValue: 0 }, warnings: [] }, ok: false, refuseReason: "Could not read this file: " + (err.message || err), editionYear });
+    }
+  }
+  renderJcrPreview();
+}
+
+jcrFileEl.addEventListener("change", async () => {
   jcrFileNameEl.textContent = fileNameOf(jcrFileEl) || "No file chosen.";
   const bad = Array.from(jcrFileEl.files || []).find((f) => wrongTypeMessage(f, JCR_FILE_TYPES, "the JCR import"));
   if (bad) {
     jcrStatusEl.textContent = wrongTypeMessage(bad, JCR_FILE_TYPES, "the JCR import");
     jcrStatusEl.classList.add("error");
+    jcrPreviewFiles = [];
+    renderJcrPreview();
     jcrImportBtn.disabled = true;
     return;
   }
   jcrStatusEl.classList.remove("error");
-  jcrImportBtn.disabled = !jcrFileEl.files.length;
+  if (!jcrFileEl.files.length) {
+    jcrPreviewFiles = [];
+    renderJcrPreview();
+    jcrImportBtn.disabled = true;
+    return;
+  }
+  await buildJcrPreview();
 });
+// The preview is for the selected year: changing the year
+// re-parses the chosen files, so the preview and the commit
+// can never disagree about which year the file covers.
+if (jcrYearEl) {
+  jcrYearEl.addEventListener("change", () => {
+    if (jcrFileEl.files && jcrFileEl.files.length) buildJcrPreview();
+  });
+}
 sjrFileEl.addEventListener("change", () => {
   sjrFileNameEl.textContent = fileNameOf(sjrFileEl) || "No file chosen.";
   const bad = Array.from(sjrFileEl.files || []).find((f) => wrongTypeMessage(f, SJR_FILE_TYPES, "the SJR import"));
@@ -1295,34 +1430,44 @@ hecFileEl.addEventListener("change", () => {
 });
 
 jcrImportBtn.addEventListener("click", async () => {
-  const files = Array.from(jcrFileEl.files || []);
-  if (!files.length) return;
+  // Commits only what the preview approved: files refused in
+  // the preview (wrong year, no usable rows) are never stored.
+  const ready = jcrPreviewFiles.filter((f) => f.ok && f.parsed.rows.length);
+  if (!ready.length) return;
   const editionYear = parseInt(jcrYearEl.value, 10);
   jcrImportBtn.disabled = true;
-  jcrStatusEl.textContent = `Importing ${files.length} JCR file(s) for data year ${editionYear}…`;
-  let total = 0, skipped = 0;
+  jcrStatusEl.textContent = `Importing ${ready.length} JCR file(s) for data year ${editionYear}…`;
+  let total = 0, skipped = 0, imported = false;
   const warnings = [];
   try {
-    for (const file of files) {
-      const text = await readSpreadsheetFile(file);
-      const parsed = DATA.parseJcrText(text, { editionYear, fileName: file.name });
-      if (parsed.rows.length) {
-        const importedAt = new Date().toISOString();
-        await getStore().putJcr(parsed.rows, { fileName: file.name, editionYear, rows: parsed.rows.length, importedAt, expires: DATA.sjrExpiresAt(importedAt) });
-        total += parsed.rows.length;
-      }
-      skipped += parsed.skipped;
-      parsed.warnings.forEach((w) => warnings.push(`${file.name}: ${w}`));
+    for (const f of ready) {
+      const importedAt = new Date().toISOString();
+      await getStore().putJcr(f.parsed.rows, { fileName: f.fileName, editionYear: f.editionYear, rows: f.parsed.rows.length, importedAt, expires: DATA.sjrExpiresAt(importedAt) });
+      total += f.parsed.rows.length;
+      skipped += f.parsed.skipped;
+      f.parsed.warnings.forEach((w) => warnings.push(`${f.fileName}: ${w}`));
     }
+    imported = true;
+    const refused = jcrPreviewFiles.length - ready.length;
     jcrStatusEl.textContent = total
-      ? `Imported ${total} rows for data year ${editionYear} (${skipped} skipped). ${warnings.length ? "Warnings: " + warnings.join(" ") : ""} Check the numbers against the JCR export. This importer has not yet been tested against a real JCR file.`
+      ? `Imported ${total} rows for data year ${editionYear} (${skipped} skipped).${refused ? " " + refused + " file(s) refused in the preview and not imported." : ""} ${warnings.length ? "Warnings: " + warnings.join(" ") : ""} Check the numbers against the JCR export. This importer has not yet been tested against a real JCR file.`
       : `Nothing imported, no usable rows found. ${warnings.join(" ")} Check the file is a JCR export with ISSN, quartile and Impact Factor columns.`;
     if (!total) jcrStatusEl.classList.add("error"); else jcrStatusEl.classList.remove("error");
   } catch (err) {
     jcrStatusEl.textContent = `Import failed: ${err.message}`;
     jcrStatusEl.classList.add("error");
   } finally {
-    jcrImportBtn.disabled = false;
+    if (imported) {
+      // The preview is consumed: clear it and the picker, so
+      // a second tap cannot import the same rows again.
+      jcrPreviewFiles = [];
+      renderJcrPreview();
+      jcrFileEl.value = "";
+      jcrFileNameEl.textContent = "No file chosen.";
+      jcrImportBtn.disabled = true;
+    } else {
+      jcrImportBtn.disabled = false;
+    }
     refreshImportStatus();
   }
 });
@@ -1588,7 +1733,7 @@ clearDataBtn.addEventListener("click", async () => {
   try {
     await getStore().clear();
     refreshImportStatus();
-    jcrStatusEl.textContent = "No JCR data imported yet.";
+    jcrStatusEl.textContent = "No JCR data yet. Import a JCR export to see quartiles and Impact Factors.";
     sjrStatusEl.textContent = "No SJR data imported yet.";
     mjlStatusEl.textContent = "No WoS list imported yet.";
   } catch (err) {
@@ -1709,6 +1854,14 @@ function updateBatchEntryVisibility() {
   }
   if (batchNewBtn) batchNewBtn.hidden = state.newBatchHidden;
   if (batchRunBtn) batchRunBtn.disabled = state.runDisabled;
+  // Empty state that guides (30 Nov 2026): while Run is
+  // disabled because no file is chosen yet, say so under the
+  // button. Hidden once a file is chosen, while a batch runs,
+  // and whenever a resume is offered (Run is enabled then).
+  if (batchRunHintEl) {
+    const needsFile = batchNewMode ? !batchNewFileChosen : !(batchFileRows && batchFileRows.length);
+    batchRunHintEl.hidden = !(state.runDisabled && !batchRunning && needsFile);
+  }
   updateBatchRunButton();
 }
 
@@ -1772,6 +1925,9 @@ batchFileEl.addEventListener("change", async () => {
     const text = await readSpreadsheetFile(file);
     const parsed = DATA.parseArticleListText(text);
     batchFileRows = parsed.rows;
+    // A valid file starts a new batch: the old problems list
+    // belongs to the previous batch.
+    if (batchProblemsEl) { batchProblemsEl.hidden = true; batchProblemsEl.innerHTML = ""; }
     if (parsed.rows.length && previousSaved && DATA.batchRowsMatch(previousSaved.rows, parsed.rows)) {
       // Re-picking the saved batch's file restores the resume:
       // new-batch mode ends, the Run button goes back to the
@@ -1869,9 +2025,17 @@ async function runBatch(rows, opts) {
   // only the status line and progress bar. The results section
   // (download button) stays hidden until the whole file finishes.
   batchResultsEl.hidden = true;
+  // The problems list belongs to the previous batch: hide it
+  // while this one runs, it is rebuilt when this one finishes.
+  if (batchProblemsEl) { batchProblemsEl.hidden = true; batchProblemsEl.innerHTML = ""; }
   batchProgressEl.hidden = false;
   setBatchPhase("checking");
-  setBatchProgress(startIndex, rows.length);
+  // The pill shows the article being checked, not the finished
+  // count: at row start the status says "Checking article N"
+  // and the pill must say "N of M" too, or it reads behind
+  // (30 Nov 2026: status 11, pill 10). The finished count
+  // still belongs in the completion line at the end.
+  setBatchProgress(Math.min(startIndex + 1, rows.length), rows.length);
   // The download button must not be there until the whole file
   // finishes: hiding it here also hides the previous batch's
   // button when a new batch starts.
@@ -1922,7 +2086,7 @@ async function runBatch(rows, opts) {
   for (let i = startIndex; i < rows.length; i++) {
     const row = rows[i];
     setBatchStatus("Checking article " + (i + 1) + " of " + rows.length + ": " + String(row.title || "").slice(0, 60) + "…");
-    setBatchProgress(i, rows.length);
+    setBatchProgress(i + 1, rows.length);
     saveBatchLiveState(false);
     let result;
     try {
@@ -2155,6 +2319,160 @@ async function runBatch(rows, opts) {
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     chrome.storage.local.set({ lastBatch: batchResults });
   }
+  // Problems-only list (30 Nov 2026): only the rows that need
+  // a human, with a Paste DOI fix per row. Found rows stay in
+  // the CSV only.
+  renderBatchProblems(batchResults);
+}
+
+// ---------- Problems-only list (30 Nov 2026) ----------
+// After a batch finishes, only the rows that need a human
+// show in the panel: not-found rows with their real reason
+// and a "Paste DOI" field that re-runs that one row. Found
+// rows stay out of the panel, in the CSV only — the standing
+// rule of no per-row table still holds.
+function renderBatchProblems(results) {
+  if (!batchProblemsEl) return;
+  const problems = DATA.batchProblemRows(results || batchResults);
+  if (!problems.length) {
+    batchProblemsEl.hidden = true;
+    batchProblemsEl.innerHTML = "";
+    return;
+  }
+  batchProblemsEl.hidden = false;
+  batchProblemsEl.innerHTML = "";
+  const heading = document.createElement("p");
+  heading.className = "problems-heading";
+  heading.textContent = problems.length + (problems.length === 1 ? " article needs attention. " : " articles need attention. ") + "The rest are in the downloaded CSV.";
+  batchProblemsEl.appendChild(heading);
+  problems.forEach((p) => {
+    const item = document.createElement("div");
+    item.className = "problem-item";
+    const titleEl = document.createElement("p");
+    titleEl.className = "problem-title";
+    titleEl.textContent = p.title || "(no title)";
+    const metaEl = document.createElement("p");
+    metaEl.className = "problem-meta";
+    metaEl.textContent = [p.journal, p.year].filter(Boolean).join(" · ");
+    const reasonEl = document.createElement("p");
+    reasonEl.className = "problem-reason";
+    reasonEl.textContent = p.reason;
+    const rowEl = document.createElement("div");
+    rowEl.className = "problem-fix";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "problem-doi";
+    input.placeholder = "Paste DOI";
+    input.setAttribute("aria-label", "Paste DOI for this article");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ghost";
+    btn.textContent = "Re-check";
+    const status = document.createElement("span");
+    status.className = "problem-status";
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      input.disabled = true;
+      await recheckProblemRow(p.index, input.value.trim(), status);
+      btn.disabled = false;
+      input.disabled = false;
+    });
+    rowEl.appendChild(input);
+    rowEl.appendChild(btn);
+    rowEl.appendChild(status);
+    item.appendChild(titleEl);
+    if (metaEl.textContent) item.appendChild(metaEl);
+    item.appendChild(reasonEl);
+    item.appendChild(rowEl);
+    batchProblemsEl.appendChild(item);
+  });
+}
+
+// Re-runs one problem row: the pasted DOI first, then the
+// row's own DOI, then the title. Uses the same resolution
+// building blocks as the batch loop (fetchArticleByDoi,
+// fetchArticleByTitle, safeGetRank, resolveBatchSjrRank,
+// batchRowToResult), then the same WoS pass for the fixed
+// row. A fixed row leaves the problems list; a row that
+// still fails stays, with the fresh reason.
+async function recheckProblemRow(index, doiText, statusEl) {
+  const row = (batchFileRows && batchFileRows[index]) || null;
+  const stored = batchResults[index];
+  if (!stored && !row) return;
+  const title = row ? row.title : stored.title;
+  const journal = row ? row.journal : stored.journal;
+  const year = row ? row.year : stored.year;
+  const doi = doiText || (row ? row.doi : stored.doi) || "";
+  if (statusEl) statusEl.textContent = "Checking…";
+  let article = null;
+  let notFoundReason = null;
+  try {
+    if (doi) {
+      const byDoi = await fetchArticleByDoi(doi);
+      if (byDoi && byDoi.data) article = byDoi;
+      else if (byDoi && byDoi.notFound) {
+        notFoundReason = byDoi.reason === "no-record"
+          ? { kind: "no-doi-record", detail: "no record for this DOI in Crossref or OpenAlex" }
+          : { kind: "network", detail: "could not reach Crossref or OpenAlex to check this DOI" };
+      }
+    }
+    if (!article && title) {
+      const byTitle = await fetchArticleByTitle(title, journal, year);
+      if (byTitle && byTitle.data) article = byTitle;
+      else if (byTitle && byTitle.notFound) {
+        notFoundReason = {
+          kind: "no-title-match",
+          detail: "no title match" + (byTitle.bestOverlap ? " (best " + byTitle.bestOverlap.toFixed(2) + " overlap, needs 0.40)" : " (no candidates returned)"),
+        };
+      }
+    }
+    if (!article && !doi && !title) {
+      notFoundReason = { kind: "no-doi-or-title", detail: "row has no DOI and no title to search" };
+    }
+  } catch (err) {
+    notFoundReason = { kind: "network", detail: "could not reach Crossref or OpenAlex" };
+  }
+  if (!article) {
+    if (statusEl) statusEl.textContent = "Still not found: " + (notFoundReason ? notFoundReason.detail : "no record in Crossref or OpenAlex");
+    const fresh = batchResults[index];
+    if (fresh) {
+      fresh.note = "Not found — " + (notFoundReason ? notFoundReason.detail : "no record in Crossref or OpenAlex");
+      fresh.notFoundKind = notFoundReason ? notFoundReason.kind : "no-title-match";
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+        try { chrome.storage.local.set({ lastBatch: batchResults }); } catch (err) { /* best-effort */ }
+      }
+    }
+    renderBatchProblems(batchResults);
+    return;
+  }
+  const issns = (article.data.issns && article.data.issns.length) ? article.data.issns : (row && row.issn ? [row.issn] : []);
+  const artYear = article.data.year ? parseInt(article.data.year, 10) : (year || null);
+  let rank = (issns.length && artYear) ? await safeGetRank(issns, artYear) : null;
+  let sjrState = "";
+  if (rank && rank.source === "SJR") sjrState = "ready";
+  else if (rank && rank.source === "JCR") sjrState = "jcr";
+  if (rank && rank.source === "none" && artYear) {
+    const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, artYear, rank);
+    rank = resolved.rank;
+    sjrState = resolved.sjrState;
+  }
+  const result = batchRowToResult(row || { title, journal, year, doi }, article, rank, article.resolvedBy || "Found by DOI", sjrState);
+  const doiKey = (article.data.doi || "").toLowerCase();
+  if (doiKey) {
+    const dupIdx = batchResults.findIndex((r, i) => i !== index && (r.doi || "").toLowerCase() === doiKey);
+    if (dupIdx !== -1) {
+      result.status = "duplicate";
+      result.note = (result.note ? result.note + ". " : "") + "Same article as row " + (dupIdx + 1) + " (same DOI), Scholar lists it twice";
+    }
+  }
+  batchResults[index] = result;
+  if (statusEl) statusEl.textContent = "Found. Checking WoS category…";
+  await fetchBatchWoSCategories();
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    try { chrome.storage.local.set({ lastBatch: batchResults }); } catch (err) { /* best-effort */ }
+  }
+  refreshImportStatus();
+  renderBatchProblems(batchResults);
 }
 
 // ---- Batch live state (28 Nov 2026) ----
@@ -2267,6 +2585,8 @@ function restoreBatchLiveState() {
       // Download button works in the full tab as well.
       if (state.finished && Array.isArray(r.lastBatch) && r.lastBatch.length && !batchResults.length) {
         batchResults = r.lastBatch;
+        // The problems list comes back with the finished batch.
+        renderBatchProblems(batchResults);
       }
     });
   } catch (err) { /* best-effort */ }

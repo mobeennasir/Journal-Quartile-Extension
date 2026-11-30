@@ -78,6 +78,7 @@
         <button id="batch-stop" type="button" class="ghost" hidden>Stop batch</button>
         <button id="batch-new" type="button" class="ghost" hidden>Start a new batch instead</button>
       </div>
+      <p id="batch-run-hint" class="hint" hidden>Choose a file to start.</p>
       <p id="batch-status" class="status" aria-live="polite"></p>
       <p id="batch-sjr-status" class="status" aria-live="polite"></p>
       <p id="batch-phase" class="batch-phase" aria-live="polite" hidden></p>
@@ -87,11 +88,15 @@
         <button id="batch-mjl" type="button" class="ghost">Get WoS categories (free)</button>
         <p id="batch-mjl-note" class="status" aria-live="polite"></p>
       </div>
+      <div id="batch-problems" class="batch-problems" hidden></div>
     </section>
 
-    <!-- ============ JCR IMPORT ============ -->
-    <section aria-labelledby="jcr-heading">
-      <h2 id="jcr-heading">Import JCR data</h2>
+    <!-- ============ DATA AND IMPORTS (collapsed by default, 30 Nov 2026) ============ -->
+    <section class="data-section" aria-labelledby="data-heading">
+      <h2 id="data-heading"><button id="data-toggle" type="button" class="data-toggle" aria-expanded="false">Data and imports</button></h2>
+      <p id="data-summary" class="status data-summary">JCR: none imported. SJR: none imported. WoS: none stored.</p>
+      <div id="data-body" hidden>
+      <h3 id="jcr-heading">Import JCR data</h3>
       <label class="toggle"><input id="auto-fetch" type="checkbox" checked> Auto-fetch free data</label>
       <p id="free-data-status" class="status">WoS list: checking…<br>SJR: checking…</p>
       <p class="section-desc">JCR export file (CSV or Excel). Saved until the next JCR release. Export file only, no login.</p>
@@ -118,10 +123,11 @@
         <input id="jcr-file" type="file" accept=".csv,.xlsx,.xls" multiple hidden>
         <span id="jcr-file-name" class="file-name">No file chosen.</span>
       </div>
+      <p id="jcr-status" class="status" aria-live="polite">No JCR data yet. Import a JCR export to see quartiles and Impact Factors.</p>
       <div class="button-row">
-        <button id="jcr-import" type="button" class="primary" disabled>Import JCR file</button>
+        <button id="jcr-import" type="button" class="primary" disabled>Import these rows</button>
       </div>
-      <p id="jcr-status" class="status" aria-live="polite">No JCR data imported yet.</p>
+      <div id="jcr-preview" class="preview" hidden></div>
 
       <h3>Import SJR data</h3>
       <p class="section-desc">Optional. Fallback only, always labelled NOT JCR.</p>
@@ -179,6 +185,7 @@
       <p id="hec-status" class="status" aria-live="polite">No HEC data imported yet. HEC Y is checked automatically via DOAJ.</p>
 
       <button id="clear-data" type="button" class="ghost danger">Clear all imported data</button>
+      </div>
     </section>
 
     <footer class="foot">Sources: Crossref, OpenAlex fallback. WoS category and SJR quartile are free. JCR quartile and Impact Factor need an imported JCR file. HEC Y is a fallback from DOAJ or an imported HEC list, never a quartile.</footer>

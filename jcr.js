@@ -276,7 +276,7 @@
     const editionYear = opts.editionYear || null; // data year the export covers
     const sourceFile = opts.fileName || "";
     const table = parseCsv(text);
-    const out = { kind: "jcr", rows: [], skipped: 0, warnings: [] };
+    const out = { kind: "jcr", rows: [], skipped: 0, skippedReasons: { noKey: 0, noYear: 0, noValue: 0 }, warnings: [] };
     if (!table.length) { out.warnings.push("File is empty."); return out; }
 
     // Find the header row: first row containing an ISSN-like or
@@ -331,9 +331,9 @@
       const wosIndex = cell(colIndex);
       const wosCategory = wosCategoryFromIndex(wosIndex) || "";
       const category = cell(colCategory);
-      if (!issns.length && !journal) { out.skipped++; continue; }
-      if (!year) { out.skipped++; continue; }
-      if (!quartile && jif === null) { out.skipped++; continue; }
+      if (!issns.length && !journal) { out.skipped++; out.skippedReasons.noKey++; continue; }
+      if (!year) { out.skipped++; out.skippedReasons.noYear++; continue; }
+      if (!quartile && jif === null) { out.skipped++; out.skippedReasons.noValue++; continue; }
       // One stored row per ISSN so lookup by either ISSN works.
       // Rows with no ISSN are stored once, keyed by journal title.
       const keys = issns.length ? issns : [""];
@@ -1595,6 +1595,65 @@
     return done + " of " + total;
   }
 
+  // ---------- Problems-only list (30 Nov 2026) ----------
+  // Rows that need a human after a batch: not found, with the
+  // real reason. Found and duplicate rows never appear here.
+  function problemRowReason(result) {
+    if (!result) return "";
+    const note = String(result.note || "");
+    if (note.indexOf("Not found — ") === 0) return note.slice("Not found — ".length);
+    if (note) return note;
+    if (result.notFoundKind === "network") return "Network error: could not reach Crossref or OpenAlex";
+    if (result.notFoundKind === "no-doi-or-title") return "row has no DOI and no title to search";
+    if (result.notFoundKind === "no-doi-record") return "no record for this DOI in Crossref or OpenAlex";
+    return "no title match";
+  }
+  function batchProblemRows(results) {
+    if (!results || !results.length) return [];
+    const out = [];
+    results.forEach((r, i) => {
+      if (!r || r.status !== "not-found") return;
+      out.push({
+        index: i,
+        title: r.title || "",
+        journal: r.journal || "",
+        year: r.year || "",
+        reason: problemRowReason(r),
+        kind: r.notFoundKind || "",
+      });
+    });
+    return out;
+  }
+
+  // ---------- Data and imports summary (30 Nov 2026) ----------
+  // One line for the collapsed "Data and imports" section:
+  // what is stored, in one line.
+  function dataSummaryText(meta) {
+    const jcrPart = (meta && meta.jcrRows) ? "JCR: " + meta.jcrRows + " rows" : "JCR: none imported";
+    const years = savedSjrYears(meta);
+    let sjrPart;
+    if (!years.length) sjrPart = "SJR: none imported";
+    else if (years.length === 1) sjrPart = "SJR: saved for " + years[0];
+    else sjrPart = "SJR: saved for " + years[0] + " to " + years[years.length - 1];
+    const wosPart = (meta && meta.mjlRows) ? "WoS: " + meta.mjlRows + " journals stored" : "WoS: none stored";
+    return jcrPart + ". " + sjrPart + ". " + wosPart + ".";
+  }
+
+  // ---------- JCR import preview (30 Nov 2026) ----------
+  // Does this file's data year match the year the user
+  // selected? A file whose rows all carry one year different
+  // from the selected year is refused in the preview. A file
+  // spanning several years (an All Years export) is never
+  // refused on year grounds.
+  function jcrPreviewYearOk(rows, editionYear) {
+    const years = [];
+    (rows || []).forEach((r) => {
+      if (r && r.year && years.indexOf(r.year) === -1) years.push(r.year);
+    });
+    years.sort((a, b) => a - b);
+    return { ok: years.length !== 1 || years[0] === editionYear, years: years };
+  }
+
   // ---------- Batch live state (28 Nov 2026) ----------
   // The side panel and the full tab are two pages: batch progress
   // used to live only in the panel page's memory, so the full tab
@@ -1653,6 +1712,8 @@
     mjlStatusText: mjlStatusText, hecStatusText: hecStatusText, savedSjrYears: savedSjrYears, sjrStatusText: sjrStatusText,
     wosProgressText: wosProgressText, wosPassText: wosPassText, batchRowsNeedingWosCheck: batchRowsNeedingWosCheck, mjlRecheckNoteText: mjlRecheckNoteText, resolveBatchSjrRank: resolveBatchSjrRank,
     batchPhaseLabel: batchPhaseLabel, batchCountText: batchCountText,
+    batchProblemRows: batchProblemRows, problemRowReason: problemRowReason,
+    dataSummaryText: dataSummaryText, jcrPreviewYearOk: jcrPreviewYearOk,
     buildBatchLiveState: buildBatchLiveState, batchLiveStateIsFresh: batchLiveStateIsFresh, batchEntryState: batchEntryState,
   };
 
