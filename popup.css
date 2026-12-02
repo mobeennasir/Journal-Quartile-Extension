@@ -449,14 +449,22 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   .result.enter .metric-badge { animation: none; }
 }
 
-/* Update notifier (2 Dec 2026, glass restyle 3 Dec 2026): a
-   frosted glass card under the header, shown when a newer commit
-   is on GitHub. Translucent warm white with blurred flame tinted
-   blobs behind the glass, solid burgundy pill link, glass pill
-   Dismiss. No flame gradient, so the A2 one flame rule holds.
-   The [hidden] rule at the top of this file hides it until it
-   is needed. */
-.update-banner { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; overflow: hidden; background: rgba(255, 251, 248, 0.55); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 8px 24px rgba(87, 27, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8); padding: 10px 14px; margin: 12px 0 0; font-size: 13px; color: #571B1B; animation: banner-in 0.3s ease both; }
+/* Update notifier (2 Dec 2026, glass restyle 3 Dec 2026, classy
+   pass 3 Dec 2026): a frosted glass card under the header, shown
+   when a newer commit is on GitHub. Translucent warm white with
+   blurred flame tinted blobs behind the glass, an Anton eyebrow
+   label, a solid flame mark, a solid burgundy pill link and a
+   glass pill Dismiss. No flame gradient, so the A2 one flame
+   rule holds. The [hidden] rule at the top of this file hides
+   it until it is needed. */
+.update-banner { position: relative; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; overflow: hidden; background: rgba(255, 251, 248, 0.55); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 8px 24px rgba(87, 27, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8); padding: 12px 16px; margin: 12px 0 0; font-size: 13px; color: #571B1B; animation: banner-in 0.3s ease both; }
+.update-banner::before { content: ""; position: absolute; width: 120px; height: 120px; left: -40px; top: -60px; background: rgba(255, 90, 31, 0.25); border-radius: 50%; filter: blur(30px); pointer-events: none; }
+.update-banner::after { content: ""; position: absolute; width: 100px; height: 100px; right: -30px; bottom: -50px; background: rgba(255, 149, 0, 0.18); border-radius: 50%; filter: blur(28px); pointer-events: none; }
+.update-banner > * { position: relative; z-index: 1; }
+.update-mark { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18), 0 0 12px rgba(255, 90, 31, 0.45); }
+.update-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.update-eyebrow { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(87, 27, 27, 0.72); }
+.update-text > span:last-child { font-weight: 500; }
 .update-banner::before { content: ""; position: absolute; width: 120px; height: 120px; left: -40px; top: -60px; background: rgba(255, 90, 31, 0.25); border-radius: 50%; filter: blur(30px); pointer-events: none; }
 .update-banner::after { content: ""; position: absolute; width: 100px; height: 100px; right: -30px; bottom: -50px; background: rgba(255, 149, 0, 0.18); border-radius: 50%; filter: blur(28px); pointer-events: none; }
 .update-banner > * { position: relative; z-index: 1; }
