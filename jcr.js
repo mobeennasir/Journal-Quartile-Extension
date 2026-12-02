@@ -1339,6 +1339,24 @@
     return true;
   }
 
+  // ---------- Batch fresh-start decision (pure, unit-tested) ----------
+  // "Start a new batch" always wins (3 Dec 2026): when the user
+  // tapped it, loading the same rows again starts fresh from
+  // article 1 and discards the saved batch, instead of resuming
+  // from where it stopped. Without it, the old rule stands: a
+  // saved batch whose rows match resumes, a different file
+  // starts fresh and clears the saved state. hasSaved false
+  // means there is nothing to resume or clear.
+  function batchFreshStartDecision(opts) {
+    const newMode = !!(opts && opts.newMode);
+    const rowsMatch = !!(opts && opts.rowsMatch);
+    const hasSaved = !!(opts && opts.hasSaved);
+    if (!hasSaved) return { resume: false, clearSaved: false };
+    if (newMode) return { resume: false, clearSaved: true };
+    if (rowsMatch) return { resume: true, clearSaved: false };
+    return { resume: false, clearSaved: true };
+  }
+
   // ---------- Batch resume point (pure, unit-tested) ----------
   // A batch runs in the side-panel page: if the panel closes or
   // the browser reloads mid-batch, the in-page loop dies, but
@@ -1820,7 +1838,7 @@
     lookupRankSync: lookupRankSync,
     RESULTS_HEADER: RESULTS_HEADER, resultsToCsv: resultsToCsv,
     sjrPlainOutcomeText: sjrPlainOutcomeText, sjrLatestPlainOutcomeText: sjrLatestPlainOutcomeText, formatBatchDuration: formatBatchDuration, sjrBlockReason: sjrBlockReason, notFoundBreakdown: notFoundBreakdown,
-    batchResumePoint: batchResumePoint, batchRowsMatch: batchRowsMatch,
+    batchResumePoint: batchResumePoint, batchRowsMatch: batchRowsMatch, batchFreshStartDecision: batchFreshStartDecision,
     nextJcrExpiry: nextJcrExpiry,
     sjrExpiresAt: sjrExpiresAt, mjlExpiresAt: mjlExpiresAt, mjlNotIndexedExpiresAt: mjlNotIndexedExpiresAt,
     isHostPermissionError: isHostPermissionError,

@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.17 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.17"
+  check("manifest is 0.4.18 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.18"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1375,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.17, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.17"
+  check("manifest is MV3, version 0.4.18, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.18"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.17 and has no em or en dashes",
-    readme34.indexOf("0.4.17") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.18 and has no em or en dashes",
+    readme34.indexOf("0.4.18") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1690,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.17",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.17");
+  check("manifest: doaj.org host permission added, version 0.4.18",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.18");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -3529,6 +3529,66 @@ async function main() {
     && newSeg51.indexOf("—") === -1 && newSeg51.indexOf("–") === -1
     && DATA.wosPassText({ checked: 1, found: 0, saved: 0, hecFound: 0, cached: 0, stoppedEarly: true }).indexOf("—") === -1
     && DATA.wosPassText({ checked: 1, found: 0, saved: 0, hecFound: 0, cached: 0, stoppedEarly: true }).indexOf("–") === -1);
+
+  console.log("== 52. Start a new batch always starts fresh (3 Dec 2026) ==");
+  // The bug: tapping Start a new batch then Use the Naqqash test
+  // set resumed the saved batch from article 25, because the
+  // test-set handler reset batchNewMode and resumed
+  // unconditionally. A fresh run of the test set was impossible
+  // while a saved batch existed.
+  // Pure decision helper: newMode on/off against rows
+  // match/mismatch, plus no saved batch at all.
+  check("52: newMode on, rows match: fresh, clear saved",
+    eq(DATA.batchFreshStartDecision({ newMode: true, rowsMatch: true, hasSaved: true }), { resume: false, clearSaved: true }));
+  check("52: newMode on, rows differ: fresh, clear saved",
+    eq(DATA.batchFreshStartDecision({ newMode: true, rowsMatch: false, hasSaved: true }), { resume: false, clearSaved: true }));
+  check("52: newMode off, rows match: resume, keep saved",
+    eq(DATA.batchFreshStartDecision({ newMode: false, rowsMatch: true, hasSaved: true }), { resume: true, clearSaved: false }));
+  check("52: newMode off, rows differ: fresh, clear saved",
+    eq(DATA.batchFreshStartDecision({ newMode: false, rowsMatch: false, hasSaved: true }), { resume: false, clearSaved: true }));
+  check("52: no saved batch: fresh, nothing to clear",
+    eq(DATA.batchFreshStartDecision({ newMode: false, rowsMatch: false, hasSaved: false }), { resume: false, clearSaved: false })
+    && eq(DATA.batchFreshStartDecision({ newMode: true, rowsMatch: true, hasSaved: false }), { resume: false, clearSaved: false }));
+  // Handler wiring, by source text: the behaviour lives in
+  // event handlers, so the checks read the handler bodies.
+  const popupJs52 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const testsetSeg52 = popupJs52.slice(popupJs52.indexOf("batchTestsetBtn.addEventListener"), popupJs52.indexOf("batchDownloadBtn.addEventListener"));
+  check("52: test-set handler consults the fresh-start decision",
+    testsetSeg52.indexOf("batchFreshStartDecision") !== -1
+    && testsetSeg52.indexOf("if (testsetDecision.resume)") !== -1
+    && testsetSeg52.indexOf("if (testsetDecision.clearSaved)") !== -1);
+  check("52: test-set handler clears the saved state on a fresh start",
+    testsetSeg52.indexOf("pendingBatchState = null;") !== -1
+    && testsetSeg52.indexOf("clearBatchState();") !== -1);
+  check("52: test-set handler does not end new-batch mode before deciding",
+    testsetSeg52.indexOf("batchNewMode = false") > testsetSeg52.indexOf("if (testsetDecision.resume)"));
+  check("52: test-set fresh status says it starts from article 1",
+    testsetSeg52.indexOf("Starting fresh from article 1, saved batch discarded.") !== -1);
+  const fileSeg52 = popupJs52.slice(popupJs52.indexOf("batchFileEl.addEventListener"), popupJs52.indexOf("async function runBatch"));
+  check("52: file handler consults the fresh-start decision and only restores the resume on it",
+    fileSeg52.indexOf("batchFreshStartDecision") !== -1
+    && fileSeg52.indexOf("if (parsed.rows.length && previousSaved && fileDecision.resume)") !== -1);
+  check("52: file handler ends new-batch mode only when restoring the resume",
+    (fileSeg52.match(/batchNewMode = false;/g) || []).length === 1);
+  check("52: file handler fresh status names the discarded saved batch",
+    fileSeg52.indexOf("Starting fresh from article 1, saved batch discarded.") !== -1);
+  const runSeg52 = popupJs52.slice(popupJs52.indexOf("batchRunBtn.addEventListener"), popupJs52.indexOf("batchTestsetBtn.addEventListener"));
+  check("52: Run button skips the resume in new-batch mode",
+    runSeg52.indexOf("if (!batchNewMode && (await resumeSavedBatch())) return;") !== -1);
+  // Untouched: the reload resume still offers the saved batch,
+  // and a fresh runBatch still clears the saved state.
+  check("52: reload resume and fresh-run clearing are unchanged",
+    popupJs52.indexOf("function offerBatchResume(saved)") !== -1
+    && popupJs52.indexOf("function saveBatchState(") !== -1
+    && popupJs52.indexOf("if (!resuming) clearBatchState();") !== -1);
+  // No dashes in the new fresh-start strings and comments.
+  const freshLine52 = "Starting fresh from article 1, saved batch discarded.";
+  const jcrJs52 = fs.readFileSync(path.join(DIR, "..", "jcr.js"), "utf8");
+  const helperSlice52 = jcrJs52.slice(jcrJs52.indexOf("// ---------- Batch fresh-start decision"), jcrJs52.indexOf("function batchResumePoint"));
+  check("52: no em or en dashes in the new fresh-start strings",
+    freshLine52.indexOf("—") === -1 && freshLine52.indexOf("–") === -1
+    && helperSlice52.indexOf("—") === -1 && helperSlice52.indexOf("–") === -1
+    && testsetSeg52.indexOf("—") === -1 && testsetSeg52.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

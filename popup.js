@@ -2053,7 +2053,8 @@ batchFileEl.addEventListener("change", async () => {
   // file with no usable rows must NOT wipe the resume point
   // (28 Nov 2026: picking a wrong file by mistake used to
   // destroy the saved batch for good). The saved batch is
-  // cleared only by a valid different file, and the status
+  // cleared only by a valid different file, or by a valid
+  // same file in new-batch mode (3 Dec 2026), and the status
   // says so.
   const previousSaved = pendingBatchState;
   batchFileRows = null;
@@ -2072,7 +2073,17 @@ batchFileEl.addEventListener("change", async () => {
     // A valid file starts a new batch: the old problems list
     // belongs to the previous batch.
     if (batchProblemsEl) { batchProblemsEl.hidden = true; batchProblemsEl.innerHTML = ""; }
-    if (parsed.rows.length && previousSaved && DATA.batchRowsMatch(previousSaved.rows, parsed.rows)) {
+    // "Start a new batch" always wins (3 Dec 2026): in new-batch
+    // mode the same file starts fresh and the saved batch is
+    // discarded, instead of restoring the resume. Without it,
+    // the old rule stands: the same file restores the resume,
+    // a different file starts fresh.
+    const fileDecision = (parsed.rows.length && previousSaved) ? DATA.batchFreshStartDecision({
+      newMode: batchNewMode,
+      rowsMatch: DATA.batchRowsMatch(previousSaved.rows, parsed.rows),
+      hasSaved: true,
+    }) : { resume: false, clearSaved: false };
+    if (parsed.rows.length && previousSaved && fileDecision.resume) {
       // Re-picking the saved batch's file restores the resume:
       // new-batch mode ends, the Run button goes back to the
       // resume label, and the picker hides again.
@@ -2084,12 +2095,15 @@ batchFileEl.addEventListener("change", async () => {
     } else if (parsed.rows.length) {
       // A valid file replaces the saved batch; a file with no
       // usable rows leaves it alone (see the note above).
+      // New-batch mode stays on here when it was on: ending it
+      // would hand the Run button back to the resume label.
       pendingBatchState = null;
-      batchNewMode = false;
       batchNewFileChosen = true;
       if (previousSaved) {
         clearBatchState();
-        batchStatusEl.textContent = `${parsed.rows.length} article(s) in ${file.name}. Different file from the saved batch — starting fresh. Press “Upload and check all articles”.`;
+        batchStatusEl.textContent = batchNewMode
+          ? `${parsed.rows.length} article(s) in ${file.name}. Starting fresh from article 1, saved batch discarded. Press “Upload and check all articles”.`
+          : `${parsed.rows.length} article(s) in ${file.name}. Different file from the saved batch — starting fresh. Press “Upload and check all articles”.`;
       } else {
         batchStatusEl.textContent = `${parsed.rows.length} article(s) in ${file.name}. Press “Upload and check all articles”.`;
       }
@@ -2779,9 +2793,11 @@ batchRunBtn.addEventListener("click", async () => {
     batchStatusEl.textContent = "Choose an Excel or CSV file first.";
     return;
   }
-  // A saved batch matching these rows resumes from where it
-  // stopped instead of restarting from article 1 (28 Nov 2026).
-  if (await resumeSavedBatch()) return;
+  // "Start a new batch" always wins (3 Dec 2026): never resume
+  // when the user asked for a fresh start. The Run label
+  // already reads as a fresh start in new-batch mode; this
+  // guard keeps the action from disagreeing with it.
+  if (!batchNewMode && (await resumeSavedBatch())) return;
   await runBatch(batchFileRows);
 });
 
@@ -2801,14 +2817,37 @@ batchTestsetBtn.addEventListener("click", async () => {
       seen.add(key);
       return true;
     });
-    batchStatusEl.textContent = `Naqqash test set loaded: ${parsed.rows.length} rows, ${unique.length} unique by title. Running now.`;
     batchFileRows = unique;
-    batchNewMode = false;
+    // "Start a new batch" always wins (3 Dec 2026): in new-batch
+    // mode the test set starts fresh from article 1 and the
+    // saved batch is discarded, instead of resuming from where
+    // it stopped. Without it, a saved batch of this test set
+    // resumes as before (28 Nov 2026).
+    const testsetDecision = DATA.batchFreshStartDecision({
+      newMode: batchNewMode,
+      rowsMatch: pendingBatchState ? DATA.batchRowsMatch(pendingBatchState.rows, unique) : false,
+      hasSaved: !!pendingBatchState,
+    });
+    if (testsetDecision.clearSaved) {
+      pendingBatchState = null;
+      clearBatchState();
+    }
+    if (testsetDecision.resume) {
+      batchStatusEl.textContent = `Naqqash test set loaded: ${parsed.rows.length} rows, ${unique.length} unique by title. Running now.`;
+      batchNewMode = false;
+      batchNewFileChosen = false;
+      updateBatchEntryVisibility();
+      // A saved batch of this test set resumes instead of
+      // restarting from article 1 (28 Nov 2026).
+      if (await resumeSavedBatch()) return;
+      await runBatch(unique);
+      return;
+    }
+    batchStatusEl.textContent = testsetDecision.clearSaved
+      ? `Naqqash test set loaded: ${parsed.rows.length} rows, ${unique.length} unique by title. Starting fresh from article 1, saved batch discarded.`
+      : `Naqqash test set loaded: ${parsed.rows.length} rows, ${unique.length} unique by title. Running now.`;
     batchNewFileChosen = false;
     updateBatchEntryVisibility();
-    // A saved batch of this test set resumes instead of
-    // restarting from article 1 (28 Nov 2026).
-    if (await resumeSavedBatch()) return;
     await runBatch(unique);
   } catch (err) {
     batchStatusEl.textContent = `Could not load the built-in test set: ${err.message}`;
