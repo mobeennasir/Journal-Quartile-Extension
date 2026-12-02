@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.16 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.16"
+  check("manifest is 0.4.17 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.17"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1151,7 +1151,7 @@ async function main() {
     popupJs.indexOf("Master Journal List (automatic)\", rows: rows.length, importedAt: new Date().toISOString(), expires: DATA.mjlExpiresAt(new Date().toISOString()) });") === -1
     || (popupJs.match(/putMjl\(/g) || []).length === 1);
   check("batch WoS summary counts how many were saved, not just found, plus the HEC count",
-    popupJs.indexOf("let checked = 0, found = 0, saved = 0, hecFound = 0, cached = 0;") !== -1
+    popupJs.indexOf("let checked = 0, found = 0, saved = 0, hecFound = 0, cached = 0, stoppedEarly = false;") !== -1
     && DATA.wosPassText({ checked: 55, found: 40, saved: 40, hecFound: 1, cached: 0 }) === "WoS categories: 40 found of 55 checked, 40 saved. HEC Y: 1 found (DOAJ).");
   // Store behaviour (MemoryStore shares the IdbStore keying).
   const wosStore = new DATA.MemoryStore();
@@ -1375,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.16, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.16"
+  check("manifest is MV3, version 0.4.17, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.17"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.16 and has no em or en dashes",
-    readme34.indexOf("0.4.16") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.17 and has no em or en dashes",
+    readme34.indexOf("0.4.17") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1512,7 +1512,7 @@ async function main() {
   // area); the batch calls pass one, the manual button calls
   // with no arguments.
   check("WoS pass is a shared function used by the batch and the button",
-    popupJs35.indexOf("async function fetchBatchWoSCategories(onProgress)") !== -1
+    popupJs35.indexOf("async function fetchBatchWoSCategories(onProgress, opts)") !== -1
     && popupJs35.indexOf("const wos = await fetchBatchWoSCategories((p) => {") !== -1
     && popupJs35.indexOf("const wosStopped = await fetchBatchWoSCategories((p) => {") !== -1
     && popupJs35.indexOf("const wos = await fetchBatchWoSCategories();") !== -1);
@@ -1690,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.16",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.16");
+  check("manifest: doaj.org host permission added, version 0.4.17",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.17");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2219,7 +2219,7 @@ async function main() {
     && bgJs39.indexOf("stored: true, fromCache: true") !== -1);
   check("WoS pass counts store hits as cached and only live saves as saved, and returns the cache count",
     popupJs39.indexOf("if (res.fromCache) cached++; else if (res.stored) saved++;") !== -1
-    && popupJs39.indexOf("return { checked, found, saved, hecFound, cached };") !== -1);
+    && popupJs39.indexOf("return { checked, found, saved, hecFound, cached, stoppedEarly };") !== -1);
   check("WoS pass runs three workers at once, sharing one check per ISSN set through promise memo",
     popupJs39.indexOf("await Promise.all([worker(), worker(), worker()]);") !== -1
     && popupJs39.indexOf("memo.mjlPromise = fetchMjlCategory(r.issns, r.journal);") !== -1
@@ -3410,6 +3410,125 @@ async function main() {
     panel50.indexOf("—") === -1 && panel50.indexOf("–") === -1
     && css50.slice(css50.indexOf("/* A7 display face")).indexOf("—") === -1
     && css50.slice(css50.indexOf("/* A7 display face")).indexOf("–") === -1);
+
+  console.log("== 51. Stop stops the WoS pass too (2 Dec 2026) ==");
+  // Stop used to stop only the article loop: the WoS pass then
+  // ran to the last row, and Start a new batch could not cancel
+  // it either. The pass now takes an opts.shouldStop callback:
+  // workers stop taking rows, and no new MJL or HEC fetch
+  // starts once it trips. In-flight fetches still finish.
+  const popupJs51 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  function extractFn51(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  const passSrc51 = extractFn51(popupJs51, "async function fetchBatchWoSCategories(onProgress, opts) {");
+  check("51: fetchBatchWoSCategories is extractable from popup.js", passSrc51 !== null);
+  if (passSrc51) {
+    const passFn51 = eval("(" + passSrc51 + ")");
+    function rows51(n) {
+      const rows = [];
+      for (let i = 0; i < n; i++) rows.push({ issns: ["1000000" + i], journal: "Journal " + i, status: "found", note: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" } });
+      return rows;
+    }
+    // Fake MJL fetch: records every ISSN set it is asked for
+    // and answers W after a short delay, so all three workers
+    // can be in flight at once. Fake sleep resolves at once so
+    // the test never waits on the 300 ms polite pacing.
+    global.sleep = async () => {};
+    let mjlCalls51 = [];
+    global.fetchMjlCategory = async (issns) => {
+      mjlCalls51.push(issns.join(","));
+      await new Promise((r) => setTimeout(r, 5));
+      return { category: "W", fromCache: false, stored: true };
+    };
+    global.fetchHecCategory = async () => { throw new Error("HEC must not run in this test"); };
+    // Stop trips after the first row completes: the three
+    // workers already hold the first three rows, they finish,
+    // and rows 4 to 6 never start.
+    global.batchResults = rows51(6);
+    let lastChecked51 = 0;
+    const out51 = await passFn51((p) => { lastChecked51 = p.checked; }, { shouldStop: () => lastChecked51 >= 1 });
+    check("51: the pass stops taking new rows once shouldStop trips",
+      out51.checked === 3 && mjlCalls51.length === 3 && out51.stoppedEarly === true,
+      "checked " + out51.checked + ", MJL calls " + mjlCalls51.length + ", stoppedEarly " + out51.stoppedEarly);
+    check("51: in-flight rows still complete with their category written",
+      global.batchResults.slice(0, 3).every((r) => r.wosChecked && r.rank.wosCategory === "W")
+      && global.batchResults.slice(3).every((r) => !r.wosChecked && r.rank.wosCategory === ""));
+    // The HEC check: one row, MJL says not indexed, and Stop
+    // trips after the MJL fetch resolves but before the HEC
+    // fetch starts. The row still counts as checked; only the
+    // HEC lookup is skipped.
+    let mjlDone51 = false;
+    global.fetchMjlCategory = async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      mjlDone51 = true;
+      return { notIndexed: true };
+    };
+    let hecCalls51 = 0;
+    global.fetchHecCategory = async () => { hecCalls51++; return { category: "Y" }; };
+    global.batchResults = rows51(1);
+    const out51b = await passFn51(() => {}, { shouldStop: () => mjlDone51 });
+    check("51: the pass checks Stop before the HEC fetch and skips it, but the MJL-checked row still counts",
+      hecCalls51 === 0 && out51b.checked === 1 && out51b.stoppedEarly === false,
+      "HEC calls " + hecCalls51 + ", checked " + out51b.checked);
+    // No opts at all, as the manual callers do: the pass runs
+    // to completion and never consults any flag.
+    mjlCalls51 = [];
+    global.fetchMjlCategory = async (issns) => {
+      mjlCalls51.push(issns.join(","));
+      await new Promise((r) => setTimeout(r, 5));
+      return { category: "W", fromCache: false, stored: true };
+    };
+    global.batchResults = rows51(3);
+    const out51c = await passFn51(() => {});
+    check("51: a call with no shouldStop runs to completion",
+      out51c.checked === 3 && mjlCalls51.length === 3 && out51c.stoppedEarly === false,
+      "checked " + out51c.checked + ", MJL calls " + mjlCalls51.length);
+    delete global.sleep;
+    delete global.fetchMjlCategory;
+    delete global.fetchHecCategory;
+    delete global.batchResults;
+  }
+  // Callers: the two batch-run branches pass the live flag,
+  // the two manual re-checks pass nothing.
+  const stopSeg51 = popupJs51.slice(popupJs51.indexOf("if (stopped) {"), popupJs51.indexOf("// Finished: no resume state to keep."));
+  const finishSeg51 = popupJs51.slice(popupJs51.indexOf("// Finished: no resume state to keep."));
+  check("51: the stopped branch passes a live check of batchStopRequested to the WoS pass",
+    stopSeg51.indexOf("fetchBatchWoSCategories(") !== -1
+    && stopSeg51.indexOf("shouldStop: () => batchStopRequested") !== -1);
+  check("51: the finished branch passes the same live check",
+    finishSeg51.indexOf("shouldStop: () => batchStopRequested") !== -1);
+  check("51: the problems-list re-check and the manual re-check pass no stop check",
+    (popupJs51.match(/fetchBatchWoSCategories\(\);/g) || []).length === 2
+    && popupJs51.indexOf("const wos = await fetchBatchWoSCategories();") !== -1);
+  // Start a new batch winds the running pass down too.
+  const newSeg51 = popupJs51.slice(popupJs51.indexOf("batchNewBtn.addEventListener"), popupJs51.indexOf("batchStopBtn.addEventListener"));
+  check("51: Start a new batch sets batchStopRequested too",
+    newSeg51.indexOf("batchStopRequested = true") !== -1);
+  // Honest status: the stopped line names the early WoS stop
+  // with the counts the pass actually reached.
+  check("51: the stopped WoS pass line names the early stop with the counts it reached",
+    DATA.wosPassText({ checked: 12, found: 5, saved: 0, hecFound: 0, cached: 0, stoppedEarly: true }) === "WoS categories: 5 found of 12 checked. The WoS pass stopped early.");
+  check("51: wosPassText without stoppedEarly is unchanged",
+    DATA.wosPassText({ checked: 12, found: 5, saved: 0, hecFound: 0, cached: 0 }) === "WoS categories: 5 found of 12 checked.");
+  // No dashes in the new stop strings (the pass body itself
+  // keeps older comments that predate the rule, so only the
+  // new header comment, the new-batch handler and the new
+  // user-facing line are checked).
+  const newComments51 = popupJs51.slice(popupJs51.indexOf("// Stop winds the pass down"), popupJs51.indexOf("const shouldStop"));
+  check("51: no em or en dashes in the new stop strings",
+    newComments51.indexOf("—") === -1 && newComments51.indexOf("–") === -1
+    && newSeg51.indexOf("—") === -1 && newSeg51.indexOf("–") === -1
+    && DATA.wosPassText({ checked: 1, found: 0, saved: 0, hecFound: 0, cached: 0, stoppedEarly: true }).indexOf("—") === -1
+    && DATA.wosPassText({ checked: 1, found: 0, saved: 0, hecFound: 0, cached: 0, stoppedEarly: true }).indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

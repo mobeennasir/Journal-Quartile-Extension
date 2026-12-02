@@ -2013,6 +2013,11 @@ function updateBatchEntryVisibility() {
 // picking the same file again still fires a change event.
 if (batchNewBtn) {
   batchNewBtn.addEventListener("click", () => {
+    // Starting over also winds down a running WoS pass (2 Dec
+    // 2026): the pass checks batchStopRequested between rows,
+    // so no new MJL tab fetch starts for the old batch. The
+    // flag is cleared by the next runBatch.
+    batchStopRequested = true;
     batchNewMode = true;
     batchNewFileChosen = false;
     if (batchFileEl) batchFileEl.value = "";
@@ -2361,9 +2366,12 @@ async function runBatch(rows, opts) {
     // Stopped by the user: partial results are real results, so
     // the WoS pass runs over them too (27 Nov 2026: the
     // download is shown only once WoS categories are fetched),
-    // then the download is shown and the saved state offers
-    // resume from the next row. The state stays saved until the
-    // batch finishes or a new file replaces it.
+    // but the pass winds down on the same stop (2 Dec 2026):
+    // no new journal is checked once the flag is set, and the
+    // stopped line says the pass stopped early. Then the
+    // download is shown and the saved state offers resume from
+    // the next row. The state stays saved until the batch
+    // finishes or a new file replaces it.
     if (batchStopBtn) batchStopBtn.hidden = true;
     batchResultsEl.hidden = false;
     // The button stays hidden while the automatic WoS pass
@@ -2381,7 +2389,7 @@ async function runBatch(rows, opts) {
       // at all while WoS categories were fetching.
       if (p.total > 0) setBatchProgress(p.checked, p.total);
       setBatchStatus(stoppedPrefix + " " + DATA.wosProgressText(p.checked, p.total, p.hecFound, p.cached));
-    });
+    }, { shouldStop: () => batchStopRequested });
     // Back to the partial article fraction once the pass ends.
     setBatchProgress(batchResults.length, rows.length);
     setBatchPhase("stopped");
@@ -2435,7 +2443,7 @@ async function runBatch(rows, opts) {
     // all while WoS categories were fetching.
     if (p.total > 0) setBatchProgress(p.checked, p.total);
     setBatchStatus(batchSummary + " " + DATA.wosProgressText(p.checked, p.total, p.hecFound, p.cached));
-  });
+  }, { shouldStop: () => batchStopRequested });
   setBatchProgress(rows.length, rows.length);
   setBatchPhase("done");
   batchDownloadBtn.hidden = false;
@@ -2606,6 +2614,9 @@ async function recheckProblemRow(index, doiText, statusEl) {
   }
   batchResults[index] = result;
   if (statusEl) statusEl.textContent = "Found. Checking WoS category…";
+  // No stop check here on purpose: a manual re-check runs to
+  // completion even if a stop flag from an earlier batch is
+  // still set. Only the two batch-run callers pass shouldStop.
   await fetchBatchWoSCategories();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     try { chrome.storage.local.set({ lastBatch: batchResults }); } catch (err) { /* best-effort */ }
@@ -2838,8 +2849,16 @@ batchDownloadBtn.addEventListener("click", () => {
 // onProgress, when given, is called after every checked row
 // with { checked, total, hecFound, cached }, so the batch status can
 // show the WoS pass progressing live in the same status area.
-async function fetchBatchWoSCategories(onProgress) {
-  let checked = 0, found = 0, saved = 0, hecFound = 0, cached = 0;
+async function fetchBatchWoSCategories(onProgress, opts) {
+  // Stop winds the pass down (2 Dec 2026): opts.shouldStop is a
+  // live check, and the batch-run callers pass
+  // batchStopRequested. Workers check it before taking the next
+  // row, and checkOneRow checks it before each fetch. A fetch
+  // already in flight still finishes, since tab fetches are
+  // message-based and cannot be aborted, but no new row starts
+  // once the flag is set.
+  const shouldStop = (opts && typeof opts.shouldStop === "function") ? opts.shouldStop : null;
+  let checked = 0, found = 0, saved = 0, hecFound = 0, cached = 0, stoppedEarly = false;
   const rowsToCheck = batchResults.filter((r) => r.issns && r.issns.length && !(r.rank && r.rank.wosCategory));
   const totalToCheck = rowsToCheck.length;
   // Pass-only memo (28 Nov 2026): the list repeats journals
@@ -2858,6 +2877,9 @@ async function fetchBatchWoSCategories(onProgress) {
   const passMemo = new Map();
   if (typeof onProgress === "function") onProgress({ checked: 0, total: totalToCheck, hecFound: 0, cached: 0 });
   async function checkOneRow(r) {
+    // No new row starts once Stop is set. Returns false so the
+    // worker winds down too.
+    if (shouldStop && shouldStop()) return false;
     const memoKey = r.issns.join(",");
     let memo = passMemo.get(memoKey);
     if (!memo) { memo = {}; passMemo.set(memoKey, memo); }
@@ -2885,9 +2907,11 @@ async function fetchBatchWoSCategories(onProgress) {
       // point) — no panel-side save here any more.
       // No panel table any more: the enriched category lives
       // in the downloaded CSV, not in a row on screen.
-    } else if (!r.rank.wosCategory && (!r.rank || r.rank.source === "none")) {
+    } else if (!r.rank.wosCategory && (!r.rank || r.rank.source === "none") && !(shouldStop && shouldStop())) {
       // HEC fallback: a DOAJ listing gives HEC Y. Only for rows
-      // with no WoS category and no quartile — never an override.
+      // with no WoS category and no quartile, never an override.
+      // The stop check above skips only this fallback fetch: the
+      // row was already MJL-checked, so it still counts.
       // Memoised per ISSN set like the MJL check above.
       if (memo.hecPromise === undefined) memo.hecPromise = fetchHecCategory(r.issns, r.journal);
       const hec = await memo.hecPromise;
@@ -2909,6 +2933,7 @@ async function fetchBatchWoSCategories(onProgress) {
     }
     if (typeof onProgress === "function") onProgress({ checked, total: totalToCheck, hecFound, cached });
     await sleep(300); // polite pacing for the MJL search
+    return true;
   }
   // Three workers at a time (28 Nov 2026): the pass was fully
   // sequential, so the handful of uncached not-indexed journals
@@ -2921,12 +2946,14 @@ async function fetchBatchWoSCategories(onProgress) {
   let nextIndex = 0;
   async function worker() {
     while (nextIndex < rowsToCheck.length) {
+      if (shouldStop && shouldStop()) { stoppedEarly = true; break; }
       const r = rowsToCheck[nextIndex++];
-      await checkOneRow(r);
+      const started = await checkOneRow(r);
+      if (!started) { stoppedEarly = true; break; }
     }
   }
   await Promise.all([worker(), worker(), worker()]);
-  return { checked, found, saved, hecFound, cached };
+  return { checked, found, saved, hecFound, cached, stoppedEarly };
 }
 
 // "Get WoS categories (free)": manual re-check for rows still
@@ -2939,6 +2966,9 @@ if (batchMjlBtn) {
     batchMjlBtn.disabled = true;
     setBatchPhase("wos");
     try {
+      // No stop check here on purpose, same as the problems
+      // re-check above: a manual re-check runs to completion
+      // even if a stop flag from an earlier batch is still set.
       const wos = await fetchBatchWoSCategories();
       batchStatusEl.textContent = DATA.wosPassText(wos);
       updateBatchMjlButton();

@@ -1613,6 +1613,9 @@
     if (wos.saved) text += ", " + wos.saved + " saved";
     text += ".";
     if (wos.hecFound) text += " HEC Y: " + wos.hecFound + " found (DOAJ).";
+    // A pass wound down early by Stop names it plainly, with
+    // the counts it actually reached (2 Dec 2026).
+    if (wos.stoppedEarly) text += " The WoS pass stopped early.";
     return text;
   }
 
