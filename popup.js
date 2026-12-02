@@ -90,6 +90,14 @@ const updateDismissBtn = document.getElementById("update-dismiss");
 // Last article shown, for the "Get WoS category (free)" retry.
 let lastShown = null;
 
+// Single-lookup guard (3 Dec 2026): one lookup at a time.
+// The Look up buttons are disabled while loading, but Enter
+// in the DOI field bypasses a disabled button, so a second
+// Enter during a lookup could start a second lookup whose
+// older answer then renders over the newer card. The three
+// single-lookup handlers return early while this is set.
+let lookupInFlight = false;
+
 // Show a short note when imported data cannot persist (IndexedDB
 // unavailable, e.g. private mode): lookups still work, but imports
 // are kept in memory for this session only.
@@ -215,6 +223,19 @@ async function ensureSjrYear(year) {
   })();
   sjrFetchInFlight.set(y, run);
   try { return await run; } finally { sjrFetchInFlight.delete(y); }
+}
+
+// Late-store coverage check (3 Dec 2026): does the store
+// cover this year right now. Passed to
+// DATA.resolveBatchSjrRank as the isCovered callback, so a
+// cached terminal SJR-year failure is re-checked against the
+// store before later rows trust it. A failure to read the
+// store is not coverage, so the cached failure stands.
+async function sjrYearCoveredNow(year) {
+  try {
+    const meta = await getStore().getMeta();
+    return DATA.sjrFilesCoverYear(meta, parseInt(year, 10));
+  } catch (err) { return false; }
 }
 
 // ---------- Mode tabs ----------
@@ -768,9 +789,17 @@ async function fetchHecCategory(issns, journal) {
 async function updateHecCategory(data, rank) {
   if (!data || !data.issns || !data.issns.length) return;
   if (rank && (rank.wosCategory || rank.source !== "none")) return; // HEC never overrides W/X or a quartile
+  // Stale-answer guard (3 Dec 2026): the same lastShown.data
+  // check updateWosCategory has. A HEC answer that lands
+  // after the user has looked up a newer article must not
+  // write into the newer card, and the "Checking HEC
+  // fallback…" placeholder is written only for the card it
+  // belongs to.
+  if (lastShown && lastShown.data !== data) return;
   const dd = hecDdEl();
   if (dd) dd.textContent = "Checking HEC fallback…";
   const res = await fetchHecCategory(data.issns, data.journal);
+  if (lastShown && lastShown.data !== data) return;
   const ddNow = hecDdEl();
   if (res && res.category) {
     // Saved by the worker as it fetched (the single save
@@ -867,6 +896,11 @@ function showError(message) {
 function setLoading(loading, message) {
   lookupBtn.disabled = loading;
   if (lookupManualBtn) lookupManualBtn.disabled = loading;
+  // "Check this page" was the one lookup entry setLoading
+  // left enabled, so it could start a second lookup over a
+  // running one (3 Dec 2026). It shares the disabled state
+  // with the other two buttons now.
+  if (checkPageBtn) checkPageBtn.disabled = loading;
   lookupBtn.textContent = loading ? "Looking up…" : "Look up";
   lookupBtn.setAttribute("aria-busy", loading ? "true" : "false");
   statusEl.classList.toggle("loading", loading);
@@ -934,16 +968,25 @@ async function fetchArticleByDoi(doi) {
 
 // Find an article by title (+ journal + year when known).
 // Returns { data, sourceName, resolvedBy } on success, or
-// { notFound: true, reason: "no-title-match", bestOverlap,
+// { notFound: true, reason, bestOverlap,
 // bestTitle } on failure — bestOverlap is the highest word
 // overlap any candidate reached (threshold 0.40), so the
 // caller can say how close the search came instead of a bare
-// "not found". Cached by title + journal + year, so batch rows
-// for the same article share one search instead of re-fetching.
+// "not found". Reason is "network" when the check itself
+// could not complete: both legs threw, or one leg threw and
+// the other returned no candidates at all (the throwing leg
+// may have held the article, so a blank answer is not proof
+// of absence). A leg that answered with candidates, even
+// below the threshold, is a genuine no-match. Cached by title
+// + journal + year, so batch rows for the same article share
+// one search instead of re-fetching; not-found answers are
+// never cached, so a retry re-fetches.
 async function fetchArticleByTitle(title, journal, year) {
   const key = "title:" + String(title || "").toLowerCase() + "|" + String(journal || "").toLowerCase() + "|" + (year || "");
   const run = async () => {
   let bestOverlap = 0, bestTitle = "";
+  let crossrefThrew = false, openAlexThrew = false;
+  let crossrefItems = 0, openAlexItems = 0;
   const consider = (candidate) => {
     const overlap = titleOverlap(title, candidate);
     if (overlap > bestOverlap) { bestOverlap = overlap; bestTitle = candidate || ""; }
@@ -963,6 +1006,7 @@ async function fetchArticleByTitle(title, journal, year) {
     params.set("mailto", MAILTO);
     const data = await fetchJson(`https://api.crossref.org/works?${params.toString()}`);
     const items = (data && data.message && data.message.items) || [];
+    crossrefItems = items.length;
     for (const item of items) {
       const candidateTitle = (item.title && item.title[0]) || "";
       if (consider(candidateTitle) >= 0.4) {
@@ -972,7 +1016,7 @@ async function fetchArticleByTitle(title, journal, year) {
         return { data: normaliseCrossref(item), sourceName: "Crossref", resolvedBy: "title search (Crossref)" };
       }
     }
-  } catch (err) { /* fall through to OpenAlex */ }
+  } catch (err) { crossrefThrew = true; /* fall through to OpenAlex */ }
   // OpenAlex title search.
   try {
     const params = new URLSearchParams();
@@ -982,13 +1026,23 @@ async function fetchArticleByTitle(title, journal, year) {
     params.set("mailto", MAILTO);
     const data = await fetchJson(`https://api.openalex.org/works?${params.toString()}`);
     const items = (data && data.results) || [];
+    openAlexItems = items.length;
     for (const item of items) {
       if (consider(item.display_name || item.title) >= 0.4) {
         return { data: normaliseOpenAlex(item), sourceName: "OpenAlex", resolvedBy: "title search (OpenAlex)" };
       }
     }
-  } catch (err) { /* not found */ }
-  return { notFound: true, reason: "no-title-match", bestOverlap, bestTitle: bestTitle ? bestTitle.slice(0, 60) : "" };
+  } catch (err) { openAlexThrew = true; /* fall through to the no-match return */ }
+  // No leg matched. A network failure is not a no-match:
+  // when both legs threw, or one threw and the other
+  // returned no candidates at all, the search could not
+  // complete, so the caller reports and retries it as a
+  // network row instead of freezing it as "article doesn't
+  // exist". The 0.40 overlap guard is untouched.
+  const network = (crossrefThrew && openAlexThrew)
+    || (crossrefThrew && openAlexItems === 0)
+    || (openAlexThrew && crossrefItems === 0);
+  return { notFound: true, reason: network ? "network" : "no-title-match", bestOverlap, bestTitle: bestTitle ? bestTitle.slice(0, 60) : "" };
   };
   if (articleCache) return articleCache.getOrFetch(key, run, (v) => !(v && v.notFound));
   return run();
@@ -1021,13 +1075,21 @@ async function lookup(doi) {
 }
 
 async function onLookupClick() {
+  // One lookup at a time (3 Dec 2026): a second Enter while
+  // a lookup is in flight is ignored, so the older answer
+  // cannot render over the newer card. The DOI path now
+  // awaits lookup instead of firing and forgetting, so the
+  // flag covers the whole lookup.
+  if (lookupInFlight) return;
+  lookupInFlight = true;
+  try {
   const raw = (inputEl.value || "").trim();
   // One input for all three: a bare DOI, a doi.org link, or a
   // publisher article URL. The DOI logic itself lives in shared.js
   // and is unchanged; only the UI tabs were merged.
   const doi = extractDoi(raw);
   if (doi) {
-    lookup(doi);
+    await lookup(doi);
     return;
   }
   if (/^https?:\/\//i.test(raw)) {
@@ -1056,9 +1118,15 @@ async function onLookupClick() {
     return;
   }
   showError("No DOI found. Paste a DOI, a doi.org link, or a publisher article URL. Or enter the details manually.");
+  } finally {
+    lookupInFlight = false;
+  }
 }
 
 async function onLookupManualClick() {
+  if (lookupInFlight) return;
+  lookupInFlight = true;
+  try {
   const title = (manualTitleEl.value || "").trim();
   const journal = (manualJournalEl.value || "").trim();
   const yearText = (manualYearEl.value || "").trim();
@@ -1100,6 +1168,13 @@ async function onLookupManualClick() {
       statusEl.classList.remove("loading");
       return;
     }
+    // A network failure is not a no-match (3 Dec 2026):
+    // the search could not complete, so say so instead of
+    // reporting the article as missing.
+    if (found && found.reason === "network") {
+      showError("Network error: the title search could not complete, so this is not proof the article does not exist. Check your connection and try again.");
+      return;
+    }
     const best = (found && found.bestOverlap)
       ? ` (best match ${found.bestOverlap.toFixed(2)} word overlap, needs 0.40)`
       : " (no candidates returned)";
@@ -1109,9 +1184,15 @@ async function onLookupManualClick() {
   } finally {
     setLoading(false);
   }
+  } finally {
+    lookupInFlight = false;
+  }
 }
 
 async function onCheckPageClick() {
+  if (lookupInFlight) return;
+  lookupInFlight = true;
+  try {
   setLoading(true, "Reading this page …");
   try {
     if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.sendMessage) {
@@ -1162,6 +1243,9 @@ async function onCheckPageClick() {
     }
   } finally {
     setLoading(false);
+  }
+  } finally {
+    lookupInFlight = false;
   }
 }
 
@@ -1891,6 +1975,24 @@ clearDataBtn.addEventListener("click", async () => {
     jcrStatusEl.textContent = "No JCR data yet. Import a JCR export to see quartiles and Impact Factors.";
     sjrStatusEl.textContent = "No SJR data imported yet.";
     mjlStatusEl.textContent = "No WoS list imported yet.";
+    // The last-lookup snapshot goes with the data (3 Dec
+    // 2026): the stored card claimed a quartile the cleared
+    // store can no longer support, so the snapshot is
+    // removed and the on-screen card is put away. A
+    // reopened panel opens clean instead of restoring a
+    // rank whose source data is gone, and the open panel
+    // stops showing a quartile with nothing behind it.
+    // (The restore itself already re-reads the rank via
+    // safeGetRank and never trusts the snapshot's rank;
+    // this is the half that was missing: Clear left the
+    // snapshot and the card in place.)
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      try { chrome.storage.local.remove("lastLookup"); } catch (err) { /* ignore */ }
+    }
+    lastShown = null;
+    if (resultEl) { resultEl.hidden = true; resultEl.innerHTML = ""; }
+    if (copyResultBtn) copyResultBtn.hidden = true;
+    if (skeletonEl) skeletonEl.hidden = true;
   } catch (err) {
     jcrStatusEl.textContent = `Could not clear the data: ${err.message}`;
   }
@@ -1930,6 +2032,15 @@ let pendingBatchState = null;
 let batchRunning = false;
 let batchNewMode = false;
 let batchNewFileChosen = false;
+// Stopped-batch line pieces (3 Dec 2026): when a batch is
+// stopped, the stopped branch stores the line's opening
+// ("Batch stopped at N of M articles in T — results are
+// partial. ") and any SJR recovery clause here. A manual WoS
+// re-check rebuilds the stopped line from them with fresh
+// WoS counts instead of flipping the phase to "done" and
+// wiping the line. Both empty when no batch is stopped.
+let batchStoppedLinePrefix = "";
+let batchStoppedLineRecovery = "";
 
 function offerBatchResume(saved) {
   const next = DATA.batchResumePoint(saved);
@@ -2179,6 +2290,43 @@ function updateBatchSjrStatus(outcomes) {
   if (batchSjrStatusEl) batchSjrStatusEl.textContent = DATA.sjrLatestPlainOutcomeText(outcomes);
 }
 
+// SJR-poor row recovery (3 Dec 2026): a row checked while
+// its year's SJR file was still fetching or blocked keeps a
+// blank SJR even after the file lands, because the row loop
+// never looks again. Once the years have landed (batch end,
+// or a stop after the WoS pass), re-run getRank for every
+// found row whose rank.source is "none" and whose year is
+// now covered by a stored SJR file, and write the recovered
+// rank into the stored result. The "Not ranked" note is
+// dropped when a rank is recovered, so the CSV says what
+// the row really is. Returns how many ranks were recovered.
+// A "none" rank for a year still uncovered stays blank:
+// that year genuinely has no SJR data yet, not a missed
+// fetch.
+async function recoverMissingSjrRanks() {
+  let recovered = 0;
+  let meta = null;
+  try { meta = await getStore().getMeta(); } catch (err) { return 0; }
+  for (const r of batchResults) {
+    if (!r || (r.status !== "found" && r.status !== "duplicate") || !r.rank || r.rank.source !== "none") continue;
+    const year = parseInt(r.year, 10);
+    if (!year || !DATA.sjrFilesCoverYear(meta, year)) continue;
+    const issns = (r.issns && r.issns.length) ? r.issns : (r.issn ? [r.issn] : []);
+    if (!issns.length) continue;
+    let rank = null;
+    try { rank = await safeGetRank(issns, year); } catch (err) { rank = null; }
+    if (rank && rank.source === "SJR") {
+      r.rank = rank;
+      r.sjrState = "ready";
+      if (r.note) {
+        r.note = r.note.replace(". Not ranked (not in WoS or Scopus)", "").replace("Not ranked (not in WoS or Scopus)", "").trim();
+      }
+      recovered++;
+    }
+  }
+  return recovered;
+}
+
 async function runBatch(rows, opts) {
   const startIndex = (opts && opts.startIndex) | 0;
   const resuming = startIndex > 0 && opts && Array.isArray(opts.existingResults);
@@ -2194,6 +2342,8 @@ async function runBatch(rows, opts) {
   batchNewMode = false;
   batchNewFileChosen = false;
   batchStopRequested = false;
+  batchStoppedLinePrefix = "";
+  batchStoppedLineRecovery = "";
   if (batchStopBtn) { batchStopBtn.hidden = false; batchStopBtn.disabled = false; batchStopBtn.textContent = "Stop batch"; }
   // No per-row table in the panel: during a batch the panel shows
   // only the status line and progress bar. The results section
@@ -2282,9 +2432,16 @@ async function runBatch(rows, opts) {
         else if (byTitle && byTitle.notFound) {
           // Scholar list titles are sometimes truncated on the
           // profile page — a truncated title can never match, so
-          // say so instead of a bare "not found".
+          // say so instead of a bare "not found". A network
+          // failure is not a no-match (3 Dec 2026): the search
+          // could not complete, so the row is marked "network"
+          // and retried once at batch end instead of frozen as
+          // "article doesn't exist". The 0.40 overlap guard is
+          // untouched.
           const truncated = /[…\u2026]$|\.\.\.$/.test(String(row.title || "").trim());
-          notFoundReason = {
+          notFoundReason = byTitle.reason === "network"
+            ? { kind: "network", detail: "title search could not complete (network error), retried at batch end" }
+            : {
             kind: "no-title-match",
             detail: "no title match" + (byTitle.bestOverlap
               ? " (best " + byTitle.bestOverlap.toFixed(2) + " overlap, needs 0.40)"
@@ -2321,7 +2478,7 @@ async function runBatch(rows, opts) {
           // back to checking. A stored year resolves at once,
           // so the phase never paints.
           setBatchPhase("sjr", year);
-          const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank);
+          const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank, sjrYearCoveredNow);
           setBatchPhase("checking");
           rank = resolved.rank;
           sjrState = resolved.sjrState;
@@ -2420,6 +2577,13 @@ async function runBatch(rows, opts) {
       if (p.total > 0) setBatchProgress(p.checked, p.total);
       setBatchStatus(stoppedPrefix + " " + DATA.wosProgressText(p.checked, p.total, p.hecFound, p.cached));
     }, { shouldStop: () => batchStopRequested });
+    // SJR-poor rows get their rank once the years have landed
+    // (3 Dec 2026): the stop may have caught rows checked
+    // while their year was still fetching, so re-read them
+    // before the partial CSV is offered, and keep the
+    // recovered ranks in the saved state for the resume.
+    const sjrRecovered = await recoverMissingSjrRanks();
+    if (sjrRecovered) saveBatchState(rows, batchResults, batchResults.length, batchElapsedMs());
     // Back to the partial article fraction once the pass ends.
     setBatchProgress(batchResults.length, rows.length);
     setBatchPhase("stopped");
@@ -2427,7 +2591,14 @@ async function runBatch(rows, opts) {
     updateBatchMjlButton();
     // The stopped line carries the time the batch actually ran
     // (28 Nov 2026), matching the finished completion line.
-    setBatchStatus(`Batch stopped at ${batchResults.length} of ${rows.length} articles in ${DATA.formatBatchDuration(batchElapsedMs())} — results are partial. ` + DATA.wosPassText(wosStopped) + " Resume to continue from where it stopped.");
+    // Its opening and any SJR recovery clause are kept in
+    // batchStoppedLinePrefix / batchStoppedLineRecovery, so
+    // a manual WoS re-check can rebuild the stopped line
+    // with fresh WoS counts instead of flipping the phase
+    // to "done" (3 Dec 2026).
+    batchStoppedLinePrefix = `Batch stopped at ${batchResults.length} of ${rows.length} articles in ${DATA.formatBatchDuration(batchElapsedMs())} — results are partial. `;
+    batchStoppedLineRecovery = sjrRecovered ? ` ${sjrRecovered} SJR rank${sjrRecovered === 1 ? "" : "s"} recovered once the data landed.` : "";
+    setBatchStatus(batchStoppedLinePrefix + DATA.wosPassText(wosStopped) + batchStoppedLineRecovery + " Resume to continue from where it stopped.");
     // The Import section must show what the pass actually
     // saved, not the text from when the panel opened.
     refreshImportStatus();
@@ -2441,6 +2612,8 @@ async function runBatch(rows, opts) {
   }
   // Finished: no resume state to keep.
   clearBatchState();
+  batchStoppedLinePrefix = "";
+  batchStoppedLineRecovery = "";
   if (batchStopBtn) batchStopBtn.hidden = true;
   batchResultsEl.hidden = false;
   // The button stays hidden while the automatic WoS pass runs
@@ -2450,6 +2623,67 @@ async function runBatch(rows, opts) {
   if (batchMjlBtn) { batchMjlBtn.hidden = true; batchMjlBtn.disabled = true; }
   setBatchProgress(rows.length, rows.length);
   updateBatchSjrStatus(sjrYearOutcomes);
+  // Network rows get one retry at batch end (3 Dec 2026):
+  // a search that never completed must not freeze an
+  // article as not found. A row that still fails keeps its
+  // network reason and stays in the problems list, so it is
+  // listed distinctly from a genuine no-match. The retry
+  // re-runs the row's own DOI first, then its title, and
+  // rebuilds the result exactly as the row loop does
+  // (rank, SJR state, duplicate check).
+  let networkRetried = 0, networkFixed = 0;
+  const networkRows = batchResults.filter((r) => r && r.status === "not-found" && r.notFoundKind === "network");
+  if (networkRows.length) setBatchStatus(`Retrying ${networkRows.length} network row${networkRows.length === 1 ? "" : "s"}…`);
+  for (let i = 0; i < batchResults.length; i++) {
+    const r = batchResults[i];
+    if (!r || r.status !== "not-found" || r.notFoundKind !== "network") continue;
+    const row = rows[i];
+    if (!row) continue;
+    networkRetried++;
+    let article = null;
+    try {
+      if (row.doi) {
+        const byDoi = await fetchArticleByDoi(row.doi);
+        if (byDoi && byDoi.data) article = byDoi;
+      }
+      if (!article && row.title) {
+        const byTitle = await fetchArticleByTitle(row.title, row.journal, row.year);
+        if (byTitle && byTitle.data) article = byTitle;
+      }
+    } catch (err) { article = null; }
+    if (!article) continue;
+    networkFixed++;
+    const issns = (article.data.issns && article.data.issns.length) ? article.data.issns : (row.issn ? [row.issn] : []);
+    const year = article.data.year ? parseInt(article.data.year, 10) : (row.year || null);
+    let rank = (issns.length && year) ? await safeGetRank(issns, year) : null;
+    let sjrState = "";
+    if (rank && rank.source === "SJR") sjrState = "ready";
+    else if (rank && rank.source === "JCR") sjrState = "jcr";
+    if (rank && rank.source === "none" && year) {
+      const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank, sjrYearCoveredNow);
+      rank = resolved.rank;
+      sjrState = resolved.sjrState;
+    }
+    let note = article.resolvedBy || "Found by DOI";
+    const doiKey = (article.data.doi || "").toLowerCase();
+    let isDuplicate = false;
+    if (doiKey) {
+      if (seenDois.has(doiKey)) {
+        isDuplicate = true;
+        note = (note ? note + ". " : "") + `Same article as row ${seenDois.get(doiKey)} (same DOI). Scholar lists it twice`;
+      } else {
+        seenDois.set(doiKey, i + 1);
+      }
+    }
+    const result = batchRowToResult(row, article, rank, note, sjrState);
+    if (isDuplicate) result.status = "duplicate";
+    batchResults[i] = result;
+  }
+  // SJR-poor rows get their rank once the years have landed
+  // (3 Dec 2026): a row checked while its year was still
+  // fetching or blocked is re-read now, so a transient
+  // fetch failure does not become permanent data loss.
+  const sjrRecovered = await recoverMissingSjrRanks();
   // The summary adds up: found rows split into JCR / SJR /
   // found-but-no-ranking, then every not-found row broken down
   // by its real reason, then duplicates named separately.
@@ -2459,7 +2693,12 @@ async function runBatch(rows, opts) {
   const noRankCount = foundRows.length - jcrCount - sjrCount;
   const notFoundText = DATA.notFoundBreakdown(batchResults);
   const dupCount = batchResults.filter((r) => r.status === "duplicate").length;
-  const batchSummary = `Done: ${rows.length} articles. ${foundRows.length} found (${jcrCount} JCR, ${sjrCount} SJR fallback, ${noRankCount} found but no ranking data)${notFoundText ? ", " + notFoundText : ""}.${dupCount ? ` ${dupCount} duplicate row${dupCount === 1 ? "" : "s"} of earlier rows.` : ""}`;
+  let batchSummary = `Done: ${rows.length} articles. ${foundRows.length} found (${jcrCount} JCR, ${sjrCount} SJR fallback, ${noRankCount} found but no ranking data)${notFoundText ? ", " + notFoundText : ""}.${dupCount ? ` ${dupCount} duplicate row${dupCount === 1 ? "" : "s"} of earlier rows.` : ""}`;
+  // The summary stays honest about what the end-of-batch
+  // passes recovered (3 Dec 2026): a recovered rank counts
+  // in the found split above, and the clause names it.
+  if (networkFixed) batchSummary += ` ${networkFixed} network row${networkFixed === 1 ? "" : "s"} found on retry.`;
+  if (sjrRecovered) batchSummary += ` ${sjrRecovered} SJR rank${sjrRecovered === 1 ? "" : "s"} recovered once the data landed.`;
   // WoS categories fetch AUTOMATICALLY once the SJR phase
   // finishes — no click needed (27 Nov 2026). The download
   // stays hidden until this pass finishes, so the CSV never
@@ -2632,7 +2871,12 @@ async function recheckProblemRow(index, doiText, statusEl) {
       const byTitle = await fetchArticleByTitle(title, journal, year);
       if (byTitle && byTitle.data) article = byTitle;
       else if (byTitle && byTitle.notFound) {
-        notFoundReason = {
+        // A network failure is not a no-match (3 Dec 2026):
+        // the row stays listed as a network row, not frozen
+        // as "article doesn't exist".
+        notFoundReason = byTitle.reason === "network"
+          ? { kind: "network", detail: "title search could not complete (network error)" }
+          : {
           kind: "no-title-match",
           detail: "no title match" + (byTitle.bestOverlap ? " (best " + byTitle.bestOverlap.toFixed(2) + " overlap, needs 0.40)" : " (no candidates returned)"),
         };
@@ -2664,7 +2908,7 @@ async function recheckProblemRow(index, doiText, statusEl) {
   if (rank && rank.source === "SJR") sjrState = "ready";
   else if (rank && rank.source === "JCR") sjrState = "jcr";
   if (rank && rank.source === "none" && artYear) {
-    const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, artYear, rank);
+    const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, artYear, rank, sjrYearCoveredNow);
     rank = resolved.rank;
     sjrState = resolved.sjrState;
   }
@@ -3060,12 +3304,22 @@ if (batchMjlBtn) {
       // re-check above: a manual re-check runs to completion
       // even if a stop flag from an earlier batch is still set.
       const wos = await fetchBatchWoSCategories();
-      batchStatusEl.textContent = DATA.wosPassText(wos);
+      // A stopped batch stays stopped (3 Dec 2026): the
+      // re-check updates the categories, but the phase stays
+      // "stopped" and the stopped line is rebuilt from its
+      // stored opening with the fresh WoS counts, so the
+      // line is never wiped and its numbers stay honest.
+      // Only a finished batch gets the plain WoS pass line.
+      if (batchStoppedLinePrefix) {
+        batchStatusEl.textContent = batchStoppedLinePrefix + DATA.wosPassText(wos) + batchStoppedLineRecovery + " Resume to continue from where it stopped.";
+      } else {
+        batchStatusEl.textContent = DATA.wosPassText(wos);
+      }
       updateBatchMjlButton();
       saveBatchLiveState(false);
     } finally {
       batchMjlBtn.disabled = false;
-      setBatchPhase("done");
+      setBatchPhase(batchStoppedLinePrefix ? "stopped" : "done");
       refreshImportStatus();
     }
   });

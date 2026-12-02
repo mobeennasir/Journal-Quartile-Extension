@@ -1663,7 +1663,16 @@
   // still fetching. A cached ("ready") year costs no wait; a
   // blocked, challenge or not-released year keeps the row
   // blank with no retry per row. Returns { rank, sjrState }.
-  async function resolveBatchSjrRank(getRank, ensureYear, outcomes, issns, year, rank) {
+  // Late-store re-check (3 Dec 2026): a cached terminal
+  // failure ("blocked", "failed", "challenge") is NOT trusted
+  // blindly. The worker may have stored the file seconds after
+  // the popup gave up (the 180 s tab budget), so when the
+  // caller passes isCovered(year) the cached failure is
+  // re-checked against the store first; a year that is covered
+  // now is treated as fetched and the rank is re-read, while a
+  // year still uncovered keeps the failure with no second
+  // fetch. "not-released" is definitive and is never re-checked.
+  async function resolveBatchSjrRank(getRank, ensureYear, outcomes, issns, year, rank, isCovered) {
     let sjrState = "";
     if (rank && rank.source === "SJR") sjrState = "ready";
     else if (rank && rank.source === "JCR") sjrState = "jcr";
@@ -1673,6 +1682,12 @@
         ensured = outcomes.get(year);
         if (ensured.state === "fetching") {
           ensured = await ensureYear(year);
+          outcomes.set(year, ensured);
+        } else if ((ensured.state === "blocked" || ensured.state === "failed" || ensured.state === "challenge")
+            && typeof isCovered === "function" && await isCovered(year)) {
+          // The file landed after the failure was recorded:
+          // treat it as fetched so the rank below is re-read.
+          ensured = { state: "fetched", year: year };
           outcomes.set(year, ensured);
         }
       } else {

@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.19 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.19"
+  check("manifest is 0.4.20 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.20"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -777,7 +777,7 @@ async function main() {
     popupJs.indexOf('"SJR " + year + " could not be downloaded automatically — tap Get free SJR data or Open SJR download page"') !== -1);
   check("popup batch fetches each row's publication year when its rank is missing",
     popupJs.indexOf('if (rank && rank.source === "none" && year)') !== -1
-    && popupJs.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank)") !== -1);
+    && popupJs.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank, sjrYearCoveredNow)") !== -1);
   // SUPERSEDED 27 Nov 2026 (user order): the finished summary no
   // longer lists the fetched SJR years — the single tag in the
   // status area shows only the latest year (see section 35).
@@ -915,7 +915,7 @@ async function main() {
   check("sjrPlainOutcomeText: not-released names the year",
     DATA.sjrPlainOutcomeText("not-released", 2026) === "No SJR data for 2026 yet");
   check("runBatch does not re-try a year already tried in this run (one SJR tab per year, not per article)",
-    runBatchSrc.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank)") !== -1
+    runBatchSrc.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank, sjrYearCoveredNow)") !== -1
     && runBatchSrc.indexOf("updateBatchSjrStatus(sjrYearOutcomes)") !== -1);
   check("ensureSjrYear returns the fetched row count so the status can prove the download",
     popupJs.indexOf('return { state: "fetched", year: y, rows: res.rows };') !== -1);
@@ -1038,8 +1038,12 @@ async function main() {
   check("fetchArticleByDoi returns no-record only when both APIs 404, network otherwise",
     popupJs.indexOf('return { notFound: true, reason: (!sawOther && saw404) ? "no-record" : "network" };') !== -1
     && popupJs.indexOf("err.status === 404") !== -1);
+  // Updated 3 Dec 2026 (sweep fix 3): the return now names
+  // the reason, "network" when the search could not complete,
+  // "no-title-match" otherwise; the best overlap still rides
+  // along so the reason can say how close it came.
   check("fetchArticleByTitle returns the best overlap so the reason can say how close it came",
-    popupJs.indexOf('return { notFound: true, reason: "no-title-match", bestOverlap, bestTitle:') !== -1);
+    popupJs.indexOf('reason: network ? "network" : "no-title-match", bestOverlap, bestTitle:') !== -1);
   check("single DOI lookup tells a network failure apart from a missing DOI",
     popupJs.indexOf('found.reason === "network"') !== -1
     && popupJs.indexOf("could not reach Crossref or OpenAlex to check that DOI") !== -1);
@@ -1375,8 +1379,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.19, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.19"
+  check("manifest is MV3, version 0.4.20, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.20"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1393,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.19 and has no em or en dashes",
-    readme34.indexOf("0.4.19") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.20 and has no em or en dashes",
+    readme34.indexOf("0.4.20") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1690,8 +1694,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.19",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.19");
+  check("manifest: doaj.org host permission added, version 0.4.20",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.20");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -3198,9 +3202,15 @@ async function main() {
     && panel49.indexOf(">Dismiss</button>") !== -1
     && panel49.indexOf('id="update-banner" class="update-banner" hidden') !== -1);
   // CSS: slim burgundy-tinted banner, no flame surface added.
-  check("49: CSS styles the banner, burgundy tint, no new flame gradient",
+  // Updated 3 Dec 2026: the banner was restyled to frosted
+  // glass (translucent warm white, burgundy text, blurred
+  // flame-tinted blobs, no flame gradient), and this check
+  // still asserted the old solid #f3e8e8 background, so it
+  // failed on the restyled rule. The intent is unchanged:
+  // banner styled, burgundy tint, no new flame gradient.
+  check("49: CSS styles the banner (glass restyle), burgundy text, no new flame gradient",
     css49.indexOf(".update-banner {") !== -1
-    && /\.update-banner\s*\{[^}]*background:\s*#f3e8e8[^}]*color:\s*#571B1B/.test(css49)
+    && /\.update-banner\s*\{[^}]*background:\s*rgba\(255, 251, 248, 0\.55\)[^}]*color:\s*#571B1B/.test(css49)
     && (css49.match(/linear-gradient\(135deg, #FF9500/g) || []).length === 2);
   // The baked-in SHA is a 40-character hex commit SHA.
   const knownSha49 = (popupJs49.match(/const UPDATE_KNOWN_SHA = "([0-9a-f]{40})";/) || [])[1];
@@ -3692,6 +3702,259 @@ async function main() {
   check("53: no em or en dashes in the new strings",
     newStrings53.indexOf("—") === -1 && newStrings53.indexOf("–") === -1
     && helperSlice53.indexOf("—") === -1 && helperSlice53.indexOf("–") === -1);
+
+  console.log("== 54. Bug sweep fixes: SJR-poor recovery, cached-year re-check, network rows, truncated SJR guard, stale HEC, overlapping lookups, stale restore, stopped phase (3 Dec 2026) ==");
+  // The 3 Dec 2026 read-only sweep found 8 issues (wrong data
+  // first, cosmetic last). Each sub-section below proves one
+  // fix; DOM-bound behaviour is asserted on the source text,
+  // the established pattern for handlers the Node harness
+  // cannot click.
+  const DATA54 = require("../jcr.js");
+  const FREE54 = require("../freedata.js");
+  const SHARED54 = require("../shared.js");
+  const popupJs54 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const bgJs54 = fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8");
+  function extractFn54(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+
+  // --- Finding 2: a cached terminal SJR-year outcome is
+  // re-checked against the store, so a late-stored year file
+  // is picked up by later rows in the same run.
+  const rankSjr54 = { source: "SJR", quartile: "Q2", jif: null };
+  const rankNone54 = { source: "none", quartile: "", jif: null };
+  let getRankCalls54 = 0;
+  const fakeGetRank54 = async () => { getRankCalls54++; return rankSjr54; };
+  const neverEnsure54 = async () => { throw new Error("ensureYear must not be called for a cached terminal outcome"); };
+  {
+    const outcomes = new Map([[2021, { state: "blocked", year: 2021 }]]);
+    getRankCalls54 = 0;
+    const r = await DATA54.resolveBatchSjrRank(fakeGetRank54, neverEnsure54, outcomes, ["12345678"], 2021, rankNone54, async () => true);
+    check("54.2: cached blocked year covered now is re-read, rank recovered",
+      r.rank === rankSjr54 && r.sjrState === "fetched" && getRankCalls54 === 1 && outcomes.get(2021).state === "fetched");
+  }
+  {
+    const outcomes = new Map([[2021, { state: "blocked", year: 2021 }]]);
+    getRankCalls54 = 0;
+    const r = await DATA54.resolveBatchSjrRank(fakeGetRank54, neverEnsure54, outcomes, ["12345678"], 2021, rankNone54, async () => false);
+    check("54.2: cached blocked year still uncovered keeps the failure, no re-read",
+      r.rank === rankNone54 && r.sjrState === "blocked" && getRankCalls54 === 0);
+  }
+  for (const state54 of ["failed", "challenge"]) {
+    const outcomes = new Map([[2021, { state: state54, year: 2021 }]]);
+    getRankCalls54 = 0;
+    const r = await DATA54.resolveBatchSjrRank(fakeGetRank54, neverEnsure54, outcomes, ["12345678"], 2021, rankNone54, async () => true);
+    check("54.2: cached " + state54 + " year covered now is re-read",
+      r.rank === rankSjr54 && getRankCalls54 === 1);
+  }
+  {
+    const outcomes = new Map([[2026, { state: "not-released", year: 2026 }]]);
+    getRankCalls54 = 0;
+    const r = await DATA54.resolveBatchSjrRank(fakeGetRank54, neverEnsure54, outcomes, ["12345678"], 2026, rankNone54, async () => true);
+    check("54.2: not-released is definitive and is never re-checked",
+      r.rank === rankNone54 && r.sjrState === "not-released" && getRankCalls54 === 0);
+  }
+  {
+    const outcomes = new Map([[2021, { state: "blocked", year: 2021 }]]);
+    getRankCalls54 = 0;
+    const r = await DATA54.resolveBatchSjrRank(fakeGetRank54, neverEnsure54, outcomes, ["12345678"], 2021, rankNone54);
+    check("54.2: without isCovered a cached failure stands (backwards compatible)",
+      r.rank === rankNone54 && r.sjrState === "blocked" && getRankCalls54 === 0);
+  }
+  check("54.2: runBatch and recheckProblemRow pass sjrYearCoveredNow to resolveBatchSjrRank",
+    popupJs54.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, sjrYearOutcomes, issns, year, rank, sjrYearCoveredNow)") !== -1
+    && popupJs54.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, artYear, rank, sjrYearCoveredNow)") !== -1
+    && popupJs54.indexOf("async function sjrYearCoveredNow(year)") !== -1);
+
+  // --- Finding 4: a truncated SJR file is never stored as a
+  // complete year. The single-return tab fetch can silently
+  // cut an ~11 MB export at the 4 MB executeScript cap.
+  const completeText54 = "Rank;Sourceid;Title;Type;Issn;Publisher;SJR;SJR Best Quartile;H index;Total Docs. (2025);\n1;1;Nature;Journal;0028-0836;X;10,5;Q1;100;100;\n";
+  check("54.4: complete text (trailing newline, 51835 rows) passes",
+    FREE54.sjrTextIsComplete(completeText54, 51835) === true);
+  check("54.4: text without a trailing newline fails",
+    FREE54.sjrTextIsComplete(completeText54.slice(0, -1), 51835) === false);
+  check("54.4: a 4 MB cut (~19300 rows) fails the row floor",
+    FREE54.sjrTextIsComplete(completeText54, 19300) === false);
+  check("54.4: 20000 rows is the floor",
+    FREE54.sjrTextIsComplete(completeText54, 20000) === true && FREE54.sjrTextIsComplete(completeText54, 19999) === false);
+  check("54.4: empty text fails", FREE54.sjrTextIsComplete("", 51835) === false);
+  check("54.4: importSjrText refuses an incomplete file and reports it",
+    bgJs54.indexOf("if (!FREE.sjrTextIsComplete(text, parsed.rows.length)) {") !== -1
+    && bgJs54.indexOf("incomplete: true") !== -1
+    && bgJs54.indexOf("SJR file looks incomplete, so it was not stored. Download the file from the SJR page and import it manually.") !== -1);
+  check("54.4: the direct-fetch and tab-fetch callers name an incomplete file in the failure detail",
+    bgJs54.indexOf('done.incomplete ? "SJR file looked incomplete, so it was not stored"') !== -1
+    && bgJs54.indexOf('"SJR file looks incomplete (truncated download), not stored"') !== -1);
+
+  // --- Finding 3: title search tells a network failure apart
+  // from a no-match. The 0.40 overlap guard is untouched.
+  const wanted54 = "Assessment of two carrier materials for phosphate solubilizing biofertilizers";
+  const legs54 = { crossref: { throw: false, items: [] }, openAlex: { throw: false, results: [] } };
+  global.fetchJson = async (url) => {
+    if (String(url).includes("api.crossref.org")) {
+      if (legs54.crossref.throw) throw new Error("network down");
+      return { message: { items: legs54.crossref.items || [] } };
+    }
+    if (String(url).includes("api.openalex.org")) {
+      if (legs54.openAlex.throw) throw new Error("network down");
+      return { results: legs54.openAlex.results || [] };
+    }
+    throw new Error("unexpected url " + url);
+  };
+  global.titleOverlap = SHARED54.titleOverlap;
+  global.normaliseCrossref = (item) => ({ title: item.title && item.title[0], issns: [], year: "2021", doi: item.DOI });
+  global.normaliseOpenAlex = (item) => ({ title: item.display_name || item.title, issns: [], year: "2021", doi: item.doi || "" });
+  global.MAILTO = "test@example.com";
+  global.articleCache = null;
+  global.fetchArticleByDoi = async () => ({ notFound: true, reason: "no-record" });
+  const fetchByTitle54 = eval("(" + extractFn54(popupJs54, "async function fetchArticleByTitle(title, journal, year) {") + ")");
+  if (fetchByTitle54) {
+    legs54.crossref = { throw: true, items: [] };
+    legs54.openAlex = { throw: true, results: [] };
+    const n54a = await fetchByTitle54(wanted54, "Microbiological Research", 2017);
+    check("54.3: both legs threw reports network, not no-title-match",
+      n54a.notFound === true && n54a.reason === "network");
+    legs54.crossref = { throw: true, items: [] };
+    legs54.openAlex = { throw: false, results: [] };
+    const n54b = await fetchByTitle54(wanted54, "Microbiological Research", 2017);
+    check("54.3: one leg threw and the other returned nothing reports network",
+      n54b.notFound === true && n54b.reason === "network");
+    legs54.crossref = { throw: false, items: [{ title: ["Some unrelated title"], DOI: "10.1/x" }] };
+    legs54.openAlex = { throw: true, results: [] };
+    const n54c = await fetchByTitle54(wanted54, "Microbiological Research", 2017);
+    check("54.3: a leg that answered with candidates is a genuine no-match even when the other threw",
+      n54c.notFound === true && n54c.reason === "no-title-match" && n54c.bestOverlap === 0);
+    legs54.crossref = { throw: false, items: [] };
+    legs54.openAlex = { throw: false, results: [] };
+    const n54d = await fetchByTitle54(wanted54, "Microbiological Research", 2017);
+    check("54.3: both legs answered with nothing reports no-title-match",
+      n54d.notFound === true && n54d.reason === "no-title-match");
+    legs54.crossref = { throw: false, items: [{ title: [wanted54], DOI: "10.1/match" }] };
+    legs54.openAlex = { throw: false, results: [] };
+    const n54e = await fetchByTitle54(wanted54, "Microbiological Research", 2017);
+    check("54.3: an exact title match still resolves (0.40 guard intact)",
+      n54e.data && n54e.data.title === wanted54);
+  } else {
+    check("54.3: fetchArticleByTitle is extractable from popup.js", false);
+  }
+  check("54.3: the batch loop and the problems re-check map a network title search to kind network",
+    popupJs54.indexOf('kind: "network", detail: "title search could not complete (network error), retried at batch end"') !== -1
+    && popupJs54.indexOf('kind: "network", detail: "title search could not complete (network error)"') !== -1);
+  check("54.3: the finished branch retries network rows once and names the retry in the summary",
+    popupJs54.indexOf("Retrying ${networkRows.length} network row") !== -1
+    && popupJs54.indexOf("if (networkFixed) batchSummary +=") !== -1);
+
+  // --- Finding 1: SJR-poor rows are revisited once the years
+  // have landed, at batch end and on stop.
+  global.DATA = DATA54;
+  const meta54 = { sjrFiles: [{ year: 2021, fileName: "SJR 2021 (auto-fetch)", importedAt: new Date().toISOString(), rows: 45000 }] };
+  global.getStore = () => ({ getMeta: async () => meta54 });
+  let safeRankCalls54 = 0;
+  global.safeGetRank = async () => { safeRankCalls54++; return { source: "SJR", quartile: "Q2", jif: null, sjr: 2.5 }; };
+  const recover54 = eval("(" + extractFn54(popupJs54, "async function recoverMissingSjrRanks() {") + ")");
+  if (recover54) {
+    global.batchResults = [
+      { status: "found", title: "A", journal: "J1", year: "2021", issn: "1234-5678", issns: ["12345678"], doi: "10.1/a", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Found by DOI. Not ranked (not in WoS or Scopus)", sjrState: "blocked" },
+      { status: "found", title: "B", journal: "J2", year: "2026", issn: "2345-6789", issns: ["23456789"], doi: "10.1/b", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Found by DOI", sjrState: "not-released" },
+      { status: "found", title: "C", journal: "J3", year: "2021", issn: "3456-7890", issns: ["34567890"], doi: "10.1/c", rank: { source: "SJR", quartile: "Q1", jif: null, wosCategory: "" }, note: "Found by DOI", sjrState: "ready" },
+      { status: "not-found", title: "D", journal: "J4", year: "2021", issn: "", issns: [], doi: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Not found — no title match", notFoundKind: "no-title-match", sjrState: "" },
+      { status: "found", title: "E", journal: "J5", year: "2021", issn: "", issns: [], doi: "10.1/e", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Found by DOI", sjrState: "" },
+      { status: "duplicate", title: "A", journal: "J1", year: "2021", issn: "1234-5678", issns: ["12345678"], doi: "10.1/a", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Found by DOI", sjrState: "blocked" },
+    ];
+    safeRankCalls54 = 0;
+    const recovered54 = await recover54();
+    check("54.1: SJR-poor found and duplicate rows are recovered once the year lands",
+      recovered54 === 2 && global.batchResults[0].rank.source === "SJR" && global.batchResults[0].rank.quartile === "Q2"
+      && global.batchResults[0].sjrState === "ready" && global.batchResults[5].rank.source === "SJR");
+    check("54.1: the recovered row drops its Not ranked note",
+      global.batchResults[0].note === "Found by DOI");
+    check("54.1: uncovered year, already-ranked, not-found and ISSN-less rows are untouched",
+      global.batchResults[1].rank.source === "none" && global.batchResults[2].rank.quartile === "Q1"
+      && global.batchResults[3].rank.source === "none" && global.batchResults[4].rank.source === "none"
+      && safeRankCalls54 === 2);
+  } else {
+    check("54.1: recoverMissingSjrRanks is extractable from popup.js", false);
+  }
+  check("54.1: runBatch recovers SJR-poor rows at batch end and on stop, and names the recovery",
+    popupJs54.indexOf("const sjrRecovered = await recoverMissingSjrRanks();") !== -1
+    && popupJs54.indexOf("if (sjrRecovered) batchSummary +=") !== -1
+    && popupJs54.indexOf("if (sjrRecovered) saveBatchState(rows, batchResults, batchResults.length, batchElapsedMs());") !== -1);
+
+  // --- Finding 5: updateHecCategory has the same lastShown
+  // guard updateWosCategory has, on the initial write and on
+  // the late answer.
+  const hecSeg54 = popupJs54.slice(popupJs54.indexOf("async function updateHecCategory(data, rank) {"), popupJs54.indexOf("function sendBackgroundMessage(message, timeoutMs)"));
+  const hecGuards54 = (hecSeg54.match(/if \(lastShown && lastShown\.data !== data\) return;/g) || []).length;
+  check("54.5: updateHecCategory guards the initial write and the late answer with the lastShown check",
+    hecGuards54 === 2
+    && hecSeg54.indexOf("if (lastShown && lastShown.data !== data) return;") < hecSeg54.indexOf('dd.textContent = "Checking HEC fallback…"'));
+
+  // --- Finding 6: overlapping single lookups via Enter cannot
+  // render the older article over the newer one.
+  const gates54 = (popupJs54.match(/if \(lookupInFlight\) return;/g) || []).length;
+  check("54.6: a lookup-in-flight flag is declared and gates all three single-lookup handlers",
+    popupJs54.indexOf("let lookupInFlight = false;") !== -1 && gates54 === 3);
+  const lookupClickSeg54 = popupJs54.slice(popupJs54.indexOf("async function onLookupClick() {"), popupJs54.indexOf("async function onLookupManualClick()"));
+  check("54.6: the DOI path awaits the lookup so the flag covers the whole lookup",
+    lookupClickSeg54.indexOf("await lookup(doi);") !== -1);
+  check("54.6: setLoading disables Check this page too, and the flag is cleared on every exit",
+    popupJs54.indexOf("if (checkPageBtn) checkPageBtn.disabled = loading;") !== -1
+    && (popupJs54.match(/lookupInFlight = false;/g) || []).length === 4);
+
+  // --- Finding 7: Clear removes the last-lookup snapshot and
+  // the on-screen card. The restore itself already re-reads
+  // the rank via safeGetRank and never trusts the snapshot's
+  // rank; the missing half was Clear leaving the snapshot and
+  // the card in place.
+  const clearSeg54 = popupJs54.slice(popupJs54.indexOf('clearDataBtn.addEventListener("click"'), popupJs54.indexOf("// ---------- Batch progress"));
+  check("54.7: Clear removes the stored last-lookup snapshot and puts the card away",
+    clearSeg54.indexOf('chrome.storage.local.remove("lastLookup")') !== -1
+    && clearSeg54.indexOf("lastShown = null;") !== -1
+    && clearSeg54.indexOf('resultEl.hidden = true; resultEl.innerHTML = "";') !== -1
+    && clearSeg54.indexOf("copyResultBtn.hidden = true;") !== -1);
+  const restoreSeg54 = popupJs54.slice(popupJs54.indexOf("// Restore the last lookup"), popupJs54.indexOf("// ---------- File reading"));
+  check("54.7: the restore re-renders through showResult (which re-reads the rank) and never reads the snapshot rank",
+    restoreSeg54.indexOf('showResult(last.data, last.sourceName || "Crossref", { autoFetchSjr: false })') !== -1
+    && restoreSeg54.indexOf("last.rank") === -1);
+  const store54 = new DATA54.MemoryStore();
+  const sjrText54 = fs.readFileSync(path.join(DIR, "synthetic-sjr.csv"), "utf8");
+  const sjrParsed54 = DATA54.parseSjrText(sjrText54, { fileName: "synthetic-sjr.csv" });
+  await store54.putSjr(sjrParsed54.rows, { fileName: "sjr", rows: sjrParsed54.rows.length });
+  const beforeClear54 = await store54.getRank(["2571581X"], 2021);
+  await store54.clear();
+  const afterClear54 = await store54.getRank(["2571581X"], 2021);
+  check("54.7: a cleared store reads as no rank, so a re-read after Clear cannot show the old quartile",
+    beforeClear54 && beforeClear54.source === "SJR" && beforeClear54.quartile === "Q2"
+    && (afterClear54 === null || afterClear54.source === "none"));
+
+  // --- Finding 8: a manual WoS re-check on a stopped batch
+  // keeps the phase stopped and the stopped line.
+  const mjlSeg54 = popupJs54.slice(popupJs54.indexOf('batchMjlBtn.addEventListener("click"'), popupJs54.indexOf("// ---------- Update notifier"));
+  check("54.8: the manual WoS re-check keeps a stopped batch stopped and rebuilds its line with fresh counts",
+    mjlSeg54.indexOf('setBatchPhase(batchStoppedLinePrefix ? "stopped" : "done")') !== -1
+    && mjlSeg54.indexOf('batchStatusEl.textContent = batchStoppedLinePrefix + DATA.wosPassText(wos) + batchStoppedLineRecovery + " Resume to continue from where it stopped.";') !== -1);
+  check("54.8: the stopped branch stores the line pieces and the finished branch clears them",
+    popupJs54.indexOf("batchStoppedLinePrefix = `Batch stopped at") !== -1
+    && popupJs54.indexOf("batchStoppedLineRecovery = sjrRecovered ?") !== -1
+    && popupJs54.indexOf("batchStoppedLinePrefix = \"\";") !== -1);
+
+  // No dashes in the new strings (user-facing strings from
+  // this round, plus the recovery helper slice; older strings
+  // elsewhere keep theirs).
+  const newStrings54 = "Retrying 2 network rows|network rows found on retry|SJR ranks recovered once the data landed|title search could not complete (network error)|Network error: the title search could not complete, so this is not proof the article does not exist. Check your connection and try again.|SJR file looks incomplete, so it was not stored. Download the file from the SJR page and import it manually.|SJR file looked incomplete, so it was not stored|SJR file looks incomplete (truncated download), not stored";
+  const recoverSlice54 = popupJs54.slice(popupJs54.indexOf("async function recoverMissingSjrRanks() {"), popupJs54.indexOf("async function runBatch(rows, opts) {"));
+  check("54: no em or en dashes in the new strings",
+    newStrings54.indexOf("—") === -1 && newStrings54.indexOf("–") === -1
+    && recoverSlice54.indexOf("—") === -1 && recoverSlice54.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

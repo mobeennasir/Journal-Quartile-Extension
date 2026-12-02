@@ -262,6 +262,25 @@
     return y >= 1999 && y <= 2100 ? y : null;
   }
 
+  // SJR completeness guard (3 Dec 2026): the single-return
+  // tab fetch can silently truncate an ~11 MB export at the
+  // 4 MB executeScript cap, and a partial year must never be
+  // stored as a complete year. A complete export ends with a
+  // newline, and holds tens of thousands of ISSN rows: the
+  // real 2025 file is 51,835 rows, the smallest year in play
+  // (2013) is 39,705. A 4 MB cut of the biggest file yields
+  // at most ~19,300 rows, so the 20,000 floor catches every
+  // truncation for every year from 2013 on, while the newline
+  // check catches the rest; the floor is deliberately below
+  // the real band so a small but genuine old year is not
+  // refused outright (its auto-fetch then falls back to the
+  // manual download and import, which is not guarded).
+  function sjrTextIsComplete(text, rowCount) {
+    if (!text || !String(text).endsWith("\n")) return false;
+    const n = Number(rowCount) || 0;
+    return n >= 20000;
+  }
+
   // Bot / access block: HTTP 403/429/401, or a human-verification
   // page (Cloudflare "Verify you are human", captcha, etc.).
   function looksBlocked(html, status) {
@@ -429,6 +448,7 @@
     findSjrDownloadLinks: findSjrDownloadLinks,
     isSjrCsv: isSjrCsv,
     sjrCsvYear: sjrCsvYear,
+    sjrTextIsComplete: sjrTextIsComplete,
     looksBlocked: looksBlocked,
   };
 

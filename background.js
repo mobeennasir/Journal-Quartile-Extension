@@ -158,6 +158,17 @@ async function importSjrText(text, year) {
   }
   const parsed = FDATA.parseSjrText(text, { fileName: "SJR " + year + " (auto-fetch)", year });
   if (!parsed.rows.length) return { rows: 0, skipped: parsed.skipped, warnings: parsed.warnings };
+  // Completeness guard (3 Dec 2026): a truncated download
+  // must never be stored as a complete year. The single-return
+  // tab fetch can silently cut an ~11 MB file at the 4 MB
+  // executeScript cap; the check refuses the file, and the
+  // callers report it as a failed fetch, so the manual
+  // download and import stays the next step. Callers already
+  // treat rows 0 as failure, so nothing stored and no new
+  // failure path is needed.
+  if (!FREE.sjrTextIsComplete(text, parsed.rows.length)) {
+    return { rows: 0, skipped: parsed.skipped, warnings: parsed.warnings.concat(["SJR file looks incomplete, so it was not stored. Download the file from the SJR page and import it manually."]), incomplete: true };
+  }
   const store = new FDATA.IdbStore();
   const importedAt = new Date().toISOString();
   // Stored until expiry (next June release), like every other
@@ -298,7 +309,7 @@ async function autoFetchFreeData() {
       const done = await importSjrText(fetched.text, sjrYear);
       status.sjr = done.rows
         ? { state: "ready", year: sjrYear, rows: done.rows, at: now }
-        : { state: "failed", year: sjrYear, at: now, detail: `SJR file had no usable rows (${done.skipped} skipped)` };
+        : { state: "failed", year: sjrYear, at: now, detail: done.incomplete ? "SJR file looked incomplete, so it was not stored" : `SJR file had no usable rows (${done.skipped} skipped)` };
     }
   } catch (err) {
     status.sjr = { state: "failed", year: sjrYear, at: now, detail: String(err && err.message || err) };
@@ -1228,7 +1239,9 @@ async function fetchSjrViaTab(year) {
       outcome = { error: "not-csv", year,
         detail: done.wrongYear
           ? "wrong-year: SJR returned the " + done.wrongYear + " file for a " + year + " request"
-          : "downloaded text parsed to 0 rows (" + done.skipped + " skipped)" };
+          : done.incomplete
+            ? "SJR file looks incomplete (truncated download), not stored"
+            : "downloaded text parsed to 0 rows (" + done.skipped + " skipped)" };
       return outcome;
     }
     outcome = { rows: done.rows, skipped: done.skipped, year, via: "browser-tab" };
@@ -1455,7 +1468,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
       try {
         const done = await importSjrText(fetched.text, year);
-        sendResponse({ rows: done.rows, skipped: done.skipped, warnings: done.warnings, year });
+        sendResponse({ rows: done.rows, skipped: done.skipped, warnings: done.warnings, incomplete: !!done.incomplete, year });
       } catch (err) {
         sendResponse({ error: "failed", year, detail: String(err && err.message || err) });
       }
