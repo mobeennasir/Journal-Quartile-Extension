@@ -267,11 +267,19 @@ if (resultEl) {
 }
 
 // ---------- DOI resolution from a publisher URL (unchanged from v3) ----------
+// Returns { doi, blocked, host, status, fetchFailed }. fetchFailed
+// (3 Dec 2026) tells a caller the page itself could not be fetched
+// at all, as opposed to a page that loaded but carries no DOI:
+// a worker fetch error, a timed-out worker reply followed by a
+// failed direct fetch, or a 404/500 answer. The single-lookup
+// caller ignores the flag; the problems-list re-check uses it.
 async function resolveDoiFromUrl(raw) {
   const url = (raw || "").trim();
-  if (!/^https?:\/\//i.test(url)) return { doi: null, blocked: false };
+  if (!/^https?:\/\//i.test(url)) return { doi: null, blocked: false, fetchFailed: false };
   let host = "";
   try { host = new URL(url).hostname; } catch (err) { /* ignore */ }
+  let fetchFailed = false;
+  let fetchedOk = false;
   if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
     try {
       const response = await new Promise((resolve) => {
@@ -284,12 +292,16 @@ async function resolveDoiFromUrl(raw) {
           resolve(res || null);
         });
       });
-      if (response && response.doi) return { doi: response.doi, blocked: false };
-      if (response && response.blocked) return { doi: null, blocked: true, host, status: response.status };
+      if (response && response.doi) return { doi: response.doi, blocked: false, fetchFailed: false };
+      if (response && response.blocked) return { doi: null, blocked: true, host, status: response.status, fetchFailed: false };
+      if (response && response.error) fetchFailed = true;
+      else if (response) fetchedOk = true;
+      // A null response is the 20s timeout: neither flag, so the
+      // direct fetch below decides.
     } catch (err) { /* fall through */ }
   }
   const slugDoi = doiFromSlug(url);
-  if (slugDoi) return { doi: slugDoi, blocked: false };
+  if (slugDoi) return { doi: slugDoi, blocked: false, fetchFailed: false };
   try {
     // 10s timeout: a hung publisher fetch must not freeze the panel.
     const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -301,13 +313,17 @@ async function resolveDoiFromUrl(raw) {
       if (timer) clearTimeout(timer);
     }
     if (response.ok) {
+      fetchedOk = true;
       const doi = parseDoiFromHtml(await response.text());
-      if (doi) return { doi, blocked: false };
+      if (doi) return { doi, blocked: false, fetchFailed: false };
     } else if (response.status === 403 || response.status === 429) {
-      return { doi: null, blocked: true, host, status: response.status };
+      return { doi: null, blocked: true, host, status: response.status, fetchFailed: false };
+    } else {
+      // A 404/500 answer is not a readable article page.
+      return { doi: null, blocked: false, fetchFailed: true };
     }
-  } catch (err) { /* ignore: timeout or network error means no DOI from this page */ }
-  return { doi: null, blocked: false };
+  } catch (err) { fetchFailed = true; }
+  return { doi: null, blocked: false, fetchFailed: fetchFailed && !fetchedOk };
 }
 
 function escapeHtml(value) {
@@ -2481,17 +2497,17 @@ async function runBatch(rows, opts) {
     chrome.storage.local.set({ lastBatch: batchResults });
   }
   // Problems-only list (30 Nov 2026): only the rows that need
-  // a human, with a Paste DOI fix per row. Found rows stay in
-  // the CSV only.
+  // a human, with a Paste DOI or article link fix per row. Found
+  // rows stay in the CSV only.
   renderBatchProblems(batchResults);
 }
 
 // ---------- Problems-only list (30 Nov 2026) ----------
 // After a batch finishes, only the rows that need a human
 // show in the panel: not-found rows with their real reason
-// and a "Paste DOI" field that re-runs that one row. Found
-// rows stay out of the panel, in the CSV only — the standing
-// rule of no per-row table still holds.
+// and a "Paste DOI or article link" field that re-runs that
+// one row. Found rows stay out of the panel, in the CSV only
+// — the standing rule of no per-row table still holds.
 function renderBatchProblems(results) {
   if (!batchProblemsEl) return;
   const problems = DATA.batchProblemRows(results || batchResults);
@@ -2523,8 +2539,8 @@ function renderBatchProblems(results) {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "problem-doi";
-    input.placeholder = "Paste DOI";
-    input.setAttribute("aria-label", "Paste DOI for this article");
+    input.placeholder = "Paste DOI or article link";
+    input.setAttribute("aria-label", "Paste DOI or article link for this article");
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ghost";
@@ -2549,6 +2565,28 @@ function renderBatchProblems(results) {
   });
 }
 
+// Resolve the text pasted into a problem row's fix field into a
+// DOI (3 Dec 2026). A bare DOI or a doi.org link is used as-is;
+// a publisher article URL goes through the same path as the
+// single-lookup link mode (resolveDoiFromUrl), so a DOI in the
+// URL itself needs no fetch and an OJS page resolves through its
+// citation_doi tag. Returns { doi } on success, or { message }
+// when the row must stay put with a plain explanation instead of
+// re-checking. Never throws. resolveUrl is injectable for tests;
+// callers pass nothing and get resolveDoiFromUrl.
+async function resolveProblemRowDoi(pasted, resolveUrl) {
+  const text = (pasted || "").trim();
+  if (!text) return { doi: "" };
+  const direct = extractDoi(text);
+  if (direct) return { doi: direct };
+  if (!/^https?:\/\//i.test(text)) return { doi: "" };
+  const resolved = await (resolveUrl || resolveDoiFromUrl)(text);
+  if (resolved && resolved.doi) return { doi: resolved.doi };
+  if (resolved && resolved.blocked) return { message: "That publisher blocked the page read." };
+  if (resolved && resolved.fetchFailed) return { message: "Could not fetch that page. Check the link and try again." };
+  return { message: "No DOI found on that page." };
+}
+
 // Re-runs one problem row: the pasted DOI first, then the
 // row's own DOI, then the title. Uses the same resolution
 // building blocks as the batch loop (fetchArticleByDoi,
@@ -2563,7 +2601,20 @@ async function recheckProblemRow(index, doiText, statusEl) {
   const title = row ? row.title : stored.title;
   const journal = row ? row.journal : stored.journal;
   const year = row ? row.year : stored.year;
-  const doi = doiText || (row ? row.doi : stored.doi) || "";
+  // The pasted fix may be a DOI or a publisher article link:
+  // a link resolves first, and a link that yields no DOI stops
+  // here with a plain message. The row is not re-rendered, so
+  // the pasted link and the message stay on screen for a retry.
+  let doi = "";
+  if (doiText) {
+    const resolved = await resolveProblemRowDoi(doiText);
+    if (resolved.message) {
+      if (statusEl) statusEl.textContent = resolved.message;
+      return;
+    }
+    doi = resolved.doi;
+  }
+  if (!doi) doi = (row ? row.doi : stored.doi) || "";
   if (statusEl) statusEl.textContent = "Checking…";
   let article = null;
   let notFoundReason = null;

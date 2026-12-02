@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.18 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.18"
+  check("manifest is 0.4.19 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.19"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1375,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.18, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.18"
+  check("manifest is MV3, version 0.4.19, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.19"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.18 and has no em or en dashes",
-    readme34.indexOf("0.4.18") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.19 and has no em or en dashes",
+    readme34.indexOf("0.4.19") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1690,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.18",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.18");
+  check("manifest: doaj.org host permission added, version 0.4.19",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.19");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2833,8 +2833,8 @@ async function main() {
     && panel46.indexOf('id="batch-problems"') > panel46.indexOf('id="batch-results"')
     && popupJs46.indexOf("renderBatchProblems(batchResults);") !== -1
     && popupJs46.indexOf('batchProblemsEl.hidden = true; batchProblemsEl.innerHTML = "";') !== -1);
-  check("B4: each problem row has a Paste DOI field and a Re-check button wired to recheckProblemRow",
-    popupJs46.indexOf('input.placeholder = "Paste DOI";') !== -1
+  check("B4: each problem row has a Paste DOI or article link field and a Re-check button wired to recheckProblemRow",
+    popupJs46.indexOf('input.placeholder = "Paste DOI or article link";') !== -1
     && popupJs46.indexOf('btn.textContent = "Re-check";') !== -1
     && popupJs46.indexOf("await recheckProblemRow(p.index, input.value.trim(), status);") !== -1
     && popupJs46.indexOf("function recheckProblemRow(index, doiText, statusEl) {") !== -1);
@@ -3589,6 +3589,109 @@ async function main() {
     freshLine52.indexOf("—") === -1 && freshLine52.indexOf("–") === -1
     && helperSlice52.indexOf("—") === -1 && helperSlice52.indexOf("–") === -1
     && testsetSeg52.indexOf("—") === -1 && testsetSeg52.indexOf("–") === -1);
+
+  console.log("== 53. Problems list accepts a publisher link in the Paste DOI field (3 Dec 2026) ==");
+  // The problems-only list (B4) used to take a DOI only. The fix
+  // field now takes a DOI or a publisher article link: a DOI in
+  // the text is used as-is, a bare URL resolves through the same
+  // path as the single-lookup link mode (resolveDoiFromUrl), and
+  // a link that yields no DOI stops with a plain message while
+  // the row stays in the list.
+  const SHARED53 = require("../shared.js");
+  const popupJs53 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  // A DOI input still resolves exactly as before, with no fetch.
+  check("53: a bare DOI resolves as-is",
+    SHARED53.extractDoi("10.1016/j.micres.2020.126486") === "10.1016/j.micres.2020.126486");
+  check("53: a doi.org link resolves as-is",
+    SHARED53.extractDoi("https://doi.org/10.1016/j.micres.2020.126486") === "10.1016/j.micres.2020.126486");
+  // A URL carrying a DOI in it resolves with no page fetch.
+  check("53: a URL carrying a DOI in it resolves with no fetch",
+    SHARED53.extractDoi("https://example.com/articles/10.1234/abc.2024.001") === "10.1234/abc.2024.001");
+  // The example OJS URL shape carries no DOI in it, so it must
+  // go to the page fetch; doiFromSlug must not invent one.
+  check("53: the OJS example URL carries no DOI and maps to no slug DOI",
+    SHARED53.extractDoi("https://ojs.prjn.org/index.php/prjn/article/view/84") === null
+    && SHARED53.doiFromSlug("https://ojs.prjn.org/index.php/prjn/article/view/84") === null);
+  // An OJS-style page yields its DOI through the citation_doi tag.
+  const ojsHtml53 = '<html><head>'
+    + '<meta name="citation_title" content="Assessment of nutritional traits in Zea mays">'
+    + '<meta name="citation_doi" content="10.1234/prjn.2025.84">'
+    + '<meta name="DC.Identifier" content="84">'
+    + '</head><body>article</body></html>';
+  check("53: an OJS-style page yields the DOI from its citation_doi tag",
+    SHARED53.parseDoiFromHtml(ojsHtml53) === "10.1234/prjn.2025.84");
+  check("53: a page with no DOI anywhere yields null",
+    SHARED53.parseDoiFromHtml('<html><head><meta name="DC.Identifier" content="84"></head><body>no doi here</body></html>') === null);
+  // Functional: the problem-row resolver, extracted from popup.js
+  // and run with a fake URL resolver (no network).
+  function extractFn53(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  const resolveRow53 = eval("(" + extractFn53(popupJs53, "async function resolveProblemRowDoi(pasted, resolveUrl) {") + ")");
+  if (resolveRow53) {
+    global.extractDoi = SHARED53.extractDoi;
+    let calls53 = 0;
+    const fakeOk53 = async () => { calls53++; return { doi: "10.1234/prjn.2025.84", blocked: false, fetchFailed: false }; };
+    const fakeBlocked53 = async () => { calls53++; return { doi: null, blocked: true, host: "example.com", status: 403, fetchFailed: false }; };
+    const fakeFailed53 = async () => { calls53++; return { doi: null, blocked: false, fetchFailed: true }; };
+    const fakeNone53 = async () => { calls53++; return { doi: null, blocked: false, fetchFailed: false }; };
+    const r53a = await resolveRow53("10.1016/j.micres.2020.126486", fakeOk53);
+    check("53: a DOI input re-checks as before and never calls the page resolver",
+      r53a.doi === "10.1016/j.micres.2020.126486" && calls53 === 0);
+    const r53b = await resolveRow53("https://example.com/10.1234/abc.2024.001", fakeOk53);
+    check("53: a URL with a DOI in it never calls the page resolver",
+      r53b.doi === "10.1234/abc.2024.001" && calls53 === 0);
+    const r53c = await resolveRow53("https://ojs.prjn.org/index.php/prjn/article/view/84", fakeOk53);
+    check("53: an OJS link resolves through the page resolver",
+      r53c.doi === "10.1234/prjn.2025.84" && calls53 === 1);
+    const r53d = await resolveRow53("https://blocked.example.com/article/1", fakeBlocked53);
+    check("53: a blocked page gives a plain message, no DOI",
+      r53d.message === "That publisher blocked the page read." && !r53d.doi);
+    const r53e = await resolveRow53("https://down.example.com/article/1", fakeFailed53);
+    check("53: a page that cannot be fetched gives a plain message, no DOI",
+      r53e.message === "Could not fetch that page. Check the link and try again." && !r53e.doi);
+    const r53f = await resolveRow53("https://ojs.prjn.org/index.php/prjn/article/view/84", fakeNone53);
+    check("53: a page with no DOI gives a plain message, no DOI",
+      r53f.message === "No DOI found on that page." && !r53f.doi);
+    const r53g = await resolveRow53("", fakeOk53);
+    check("53: empty input falls back to the row DOI (no message, no fetch)",
+      r53g.doi === "" && !r53g.message && calls53 === 4);
+    const r53h = await resolveRow53("not a doi or a link", fakeOk53);
+    check("53: plain text that is neither DOI nor link falls back to the title search (no fetch)",
+      r53h.doi === "" && !r53h.message && calls53 === 4);
+  } else {
+    check("53: resolveProblemRowDoi is extractable from popup.js", false);
+  }
+  // Wiring: the re-check stops on a link message without touching
+  // the row, and the field names both inputs.
+  const recheckSeg53 = popupJs53.slice(popupJs53.indexOf("async function recheckProblemRow("), popupJs53.indexOf("// ---- Batch live state"));
+  check("53: recheckProblemRow resolves the pasted text first and returns on a link message without re-checking",
+    recheckSeg53.indexOf("await resolveProblemRowDoi(doiText)") !== -1
+    && recheckSeg53.indexOf("if (resolved.message) {") !== -1
+    && recheckSeg53.indexOf("if (statusEl) statusEl.textContent = resolved.message;") !== -1);
+  check("53: the problems field placeholder and label name both inputs",
+    popupJs53.indexOf('input.placeholder = "Paste DOI or article link";') !== -1
+    && popupJs53.indexOf('input.setAttribute("aria-label", "Paste DOI or article link for this article");') !== -1);
+  // resolveDoiFromUrl now distinguishes an unfetched page.
+  check("53: resolveDoiFromUrl reports fetchFailed and keeps the DOI/blocked returns",
+    popupJs53.indexOf("fetchFailed: false") !== -1
+    && popupJs53.indexOf("return { doi: null, blocked: false, fetchFailed: true };") !== -1
+    && popupJs53.indexOf("return { doi: null, blocked: false, fetchFailed: fetchFailed && !fetchedOk };") !== -1);
+  // No dashes in the new strings (checked on the new helper and
+  // the new literals only; older recheck strings keep theirs).
+  const newStrings53 = "Paste DOI or article link|That publisher blocked the page read.|Could not fetch that page. Check the link and try again.|No DOI found on that page.";
+  const helperSlice53 = popupJs53.slice(popupJs53.indexOf("async function resolveProblemRowDoi"), popupJs53.indexOf("async function recheckProblemRow"));
+  check("53: no em or en dashes in the new strings",
+    newStrings53.indexOf("—") === -1 && newStrings53.indexOf("–") === -1
+    && helperSlice53.indexOf("—") === -1 && helperSlice53.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
