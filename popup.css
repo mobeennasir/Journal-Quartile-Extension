@@ -341,11 +341,23 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   text-decoration: underline; cursor: pointer;
 }
 .data-section .data-toggle {
+  display: flex; align-items: center; gap: 10px; width: 100%;
   background: none; border: none; padding: 0;
   font: inherit; font-size: 15px; font-weight: 700; color: #571B1B;
   cursor: pointer; text-align: left;
 }
-.data-section .data-toggle::after { content: " ▸"; color: #571B1B; }
+/* Arrow, enlarged 3 Dec 2026: the old 15px glyph was easy to
+   miss, so it is now a 28px round chip at the right edge with
+   a 16px glyph, burgundy on a soft burgundy tint. */
+.data-section .data-toggle::after {
+  content: "▸"; margin-left: auto; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(87, 27, 27, 0.08); color: #571B1B;
+  font-size: 16px; line-height: 1;
+  transition: background 0.15s ease;
+}
+.data-section .data-toggle:hover::after { background: rgba(87, 27, 27, 0.14); }
 .data-section .data-toggle.open::after { content: " ▾"; }
 .data-summary { margin-top: 2px; }
 .batch-problems { margin-top: 14px; }
