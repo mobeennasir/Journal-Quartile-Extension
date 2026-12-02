@@ -434,3 +434,11 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 @media (prefers-reduced-motion: reduce) {
   .result.enter .metric-badge { animation: none; }
 }
+
+/* Update notifier (2 Dec 2026): a slim banner under the header,
+   shown when a newer commit is on GitHub. Burgundy tint, no
+   flame, so the one-flame rule from A2 still holds. The [hidden]
+   rule at the top of this file hides it until it is needed. */
+.update-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #f3e8e8; border: 1px solid #d9c2c2; border-radius: 8px; padding: 8px 12px; margin: 12px 0 0; font-size: 13px; color: #571B1B; }
+.update-banner a { color: #571B1B; font-weight: 600; }
+.update-banner .ghost { margin-left: auto; padding: 4px 10px; font-size: 13px; }

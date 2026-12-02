@@ -84,6 +84,8 @@ const dataToggleBtn = document.getElementById("data-toggle");
 const dataBodyEl = document.getElementById("data-body");
 const dataSummaryEl = document.getElementById("data-summary");
 const jcrPreviewEl = document.getElementById("jcr-preview");
+const updateBannerEl = document.getElementById("update-banner");
+const updateDismissBtn = document.getElementById("update-dismiss");
 
 // Last article shown, for the "Get WoS category (free)" retry.
 let lastShown = null;
@@ -2919,6 +2921,97 @@ if (batchMjlBtn) {
   });
 }
 
+// ---------- Update notifier (2 Dec 2026) ----------
+// The extension is loaded unpacked, so Chrome never updates
+// it. On panel open, at most once an hour, the panel asks
+// GitHub for the latest commit and shows a slim banner when a
+// newer version is ready. The user still pulls and reloads by
+// hand; the banner only says there is something new. Any
+// failure (offline, rate limit, API error) fails silently:
+// the panel works exactly as before.
+//
+// UPDATE_KNOWN_SHA is the SHA of the commit this code was
+// pushed from. The parent updates it at every push to the new
+// head SHA, so the installed code always knows which commit
+// it came from. See DEV-NOTES.md section 49 for the rule.
+//
+// One subtlety: a baked SHA can never equal its own commit's
+// SHA (a hash of the content it sits in), so the check also
+// accepts the case where the latest commit's parent is the
+// baked SHA. That is the steady state after a fresh pull:
+// the only newer commit is the push that carried this code,
+// or the SHA-bump commit itself.
+const UPDATE_KNOWN_SHA = "456cd100bfd29c41e32fca52e1e977406cdd79f3";
+const UPDATE_REPO_URL = "https://github.com/mobeennasir/Journal-Quartile-Extension";
+const UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
+const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+// Pure: should the banner show for this latest commit?
+function updateBannerShouldShow(knownSha, latestSha, latestParentSha, dismissedSha) {
+  if (!latestSha || typeof latestSha !== "string") return false;
+  if (latestSha === knownSha) return false;
+  // The only newer commit is the push carrying this code (or
+  // the SHA-bump commit): the user already has the latest code.
+  if (latestParentSha && latestParentSha === knownSha) return false;
+  if (dismissedSha && dismissedSha === latestSha) return false;
+  return true;
+}
+// Pure: is the hourly check due?
+function updateCheckIsDue(lastCheckedAt, now) {
+  if (!lastCheckedAt) return true;
+  return (now - lastCheckedAt) >= UPDATE_CHECK_INTERVAL_MS;
+}
+function showUpdateBanner(latestSha) {
+  if (!updateBannerEl) return;
+  updateBannerEl.hidden = false;
+  updateBannerEl.dataset.latestSha = latestSha || "";
+}
+function hideUpdateBanner() {
+  if (!updateBannerEl) return;
+  updateBannerEl.hidden = true;
+}
+async function checkForUpdate() {
+  if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+  let saved = {};
+  try {
+    saved = await new Promise((resolve) => {
+      chrome.storage.local.get("updateCheck", (r) => resolve(r && r.updateCheck ? r.updateCheck : {}));
+    });
+  } catch (err) { return; }
+  const now = Date.now();
+  if (!updateCheckIsDue(saved.lastCheckedAt, now)) {
+    // Within the hour: re-show a banner for a newer SHA we
+    // already know about, unless it was dismissed.
+    if (updateBannerShouldShow(UPDATE_KNOWN_SHA, saved.latestSha, saved.latestParentSha, saved.dismissedSha)) showUpdateBanner(saved.latestSha);
+    return;
+  }
+  let latestSha = "";
+  let latestParentSha = "";
+  try {
+    const commits = await fetchJson(UPDATE_COMMITS_URL);
+    if (Array.isArray(commits) && commits.length && commits[0] && commits[0].sha) {
+      latestSha = commits[0].sha;
+      if (commits[0].parents && commits[0].parents.length && commits[0].parents[0].sha) latestParentSha = commits[0].parents[0].sha;
+    }
+  } catch (err) { return; } // offline, rate limit, API error: silent
+  try {
+    chrome.storage.local.set({ updateCheck: { lastCheckedAt: now, latestSha: latestSha || saved.latestSha || "", latestParentSha: latestParentSha || saved.latestParentSha || "", dismissedSha: saved.dismissedSha || "" } });
+  } catch (err) { /* best-effort */ }
+  if (updateBannerShouldShow(UPDATE_KNOWN_SHA, latestSha, latestParentSha, saved.dismissedSha)) showUpdateBanner(latestSha);
+}
+if (updateDismissBtn) {
+  updateDismissBtn.addEventListener("click", () => {
+    const latestSha = updateBannerEl ? (updateBannerEl.dataset.latestSha || "") : "";
+    hideUpdateBanner();
+    try {
+      chrome.storage.local.get("updateCheck", (r) => {
+        const saved = (r && r.updateCheck) || {};
+        chrome.storage.local.set({ updateCheck: { lastCheckedAt: saved.lastCheckedAt || 0, latestSha: saved.latestSha || latestSha, latestParentSha: saved.latestParentSha || "", dismissedSha: latestSha } });
+      });
+    } catch (err) { /* best-effort */ }
+  });
+}
+
 // Show the current import status when the panel opens.
 refreshImportStatus();
 
@@ -2926,3 +3019,6 @@ refreshImportStatus();
 // full tab renders the same batch the side panel is running
 // (mid-batch progress, or the finished results + download).
 restoreBatchLiveState();
+
+// Check once an hour whether a newer version is on GitHub.
+checkForUpdate();

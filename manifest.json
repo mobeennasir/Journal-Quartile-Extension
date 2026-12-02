@@ -18,6 +18,7 @@
     "https://www.scimagojr.com/*",
     "https://scimagojr.com/*",
     "https://doaj.org/*",
+    "https://api.github.com/*",
     "https://*.nature.com/*",
     "https://nature.com/*",
     "https://*.sciencedirect.com/*",
@@ -67,5 +68,5 @@
   "side_panel": {
     "default_path": "sidepanel.html"
   },
-  "version": "0.4.13"
+  "version": "0.4.14"
 }

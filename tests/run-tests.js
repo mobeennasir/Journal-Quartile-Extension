@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.13 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.13"
+  check("manifest is 0.4.14 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.14"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1375,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.13, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.13"
+  check("manifest is MV3, version 0.4.14, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.14"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.13 and has no em or en dashes",
-    readme34.indexOf("0.4.13") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.14 and has no em or en dashes",
+    readme34.indexOf("0.4.14") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1690,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.13",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.13");
+  check("manifest: doaj.org host permission added, version 0.4.14",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.14");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -3144,6 +3144,165 @@ async function main() {
   const cssNew48 = css45.slice(css45.indexOf("/* JCR metric badges"));
   check("48: no em or en dashes in the new CSS block",
     cssNew48.indexOf("—") === -1 && cssNew48.indexOf("–") === -1);
+
+  console.log("== 49. Update notifier: banner when a newer commit is on GitHub (2 Dec 2026) ==");
+  // The extension is loaded unpacked, so Chrome never updates
+  // it. On panel open, at most once an hour, the panel asks
+  // GitHub for the latest commit and shows a slim banner when
+  // a newer version is ready. The user still pulls and reloads
+  // by hand. Any failure fails silently.
+  const popupJs49 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css49 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  const panel49 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  const manifest49 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
+  function extractFn49(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  const shouldShow49 = eval("(" + extractFn49(popupJs49, "function updateBannerShouldShow(knownSha, latestSha, latestParentSha, dismissedSha) {") + ")");
+  const isDue49 = eval("(" + extractFn49(popupJs49, "function updateCheckIsDue(lastCheckedAt, now) {") + ")");
+  const showBanner49 = eval("(" + extractFn49(popupJs49, "function showUpdateBanner(latestSha) {") + ")");
+  const hideBanner49 = eval("(" + extractFn49(popupJs49, "function hideUpdateBanner() {") + ")");
+  const checkForUpdate49 = eval("(" + extractFn49(popupJs49, "async function checkForUpdate() {") + ")");
+  // The extracted helpers resolve their popup.js constants
+  // through the global object (same pattern as section 44/45
+  // for rankingRows): set them before calling anything.
+  global.UPDATE_KNOWN_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  global.UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+  global.UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
+  check("49: notifier helpers are extractable from popup.js",
+    !!shouldShow49 && !!isDue49 && !!showBanner49 && !!hideBanner49 && !!checkForUpdate49);
+  // Manifest: the GitHub API host permission is present.
+  check("49: manifest carries the api.github.com host permission",
+    manifest49.host_permissions.indexOf("https://api.github.com/*") !== -1);
+  // Panel: the banner sits under the header, above the split,
+  // with the text, a link to the repo and a Dismiss button.
+  check("49: banner is under the header and above the Single article section, with link and Dismiss",
+    panel49.indexOf('id="update-banner"') !== -1
+    && panel49.indexOf('id="update-banner"') > panel49.indexOf("</header>")
+    && panel49.indexOf('id="update-banner"') < panel49.indexOf('<div class="split">')
+    && panel49.indexOf("A newer version is available on GitHub.") !== -1
+    && panel49.indexOf('href="https://github.com/mobeennasir/Journal-Quartile-Extension" target="_blank"') !== -1
+    && panel49.indexOf('id="update-dismiss"') !== -1
+    && panel49.indexOf(">Dismiss</button>") !== -1
+    && panel49.indexOf('id="update-banner" class="update-banner" hidden') !== -1);
+  // CSS: slim burgundy-tinted banner, no flame surface added.
+  check("49: CSS styles the banner, burgundy tint, no new flame gradient",
+    css49.indexOf(".update-banner {") !== -1
+    && /\.update-banner\s*\{[^}]*background:\s*#f3e8e8[^}]*color:\s*#571B1B/.test(css49)
+    && (css49.match(/linear-gradient\(135deg, #FF9500/g) || []).length === 2);
+  // The baked-in SHA is a 40-character hex commit SHA.
+  const knownSha49 = (popupJs49.match(/const UPDATE_KNOWN_SHA = "([0-9a-f]{40})";/) || [])[1];
+  check("49: UPDATE_KNOWN_SHA is baked in as a 40-hex commit SHA", !!knownSha49, knownSha49 || "no match");
+  check("49: update check runs on panel open, at most once an hour, against the commits API",
+    popupJs49.indexOf("checkForUpdate();") !== -1
+    && popupJs49.indexOf("const UPDATE_COMMITS_URL = \"https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1\";") !== -1
+    && popupJs49.indexOf("const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;") !== -1
+    && popupJs49.indexOf("chrome.storage.local.get(\"updateCheck\"") !== -1);
+  // Pure decision: show, hide, fresh-pull, dismiss.
+  if (shouldShow49) {
+    check("49: banner shows when the fetched SHA differs and its parent is not the baked SHA",
+      shouldShow49("aaaa", "bbbb", "cccc", "") === true);
+    check("49: banner hides when the fetched SHA matches the baked SHA",
+      shouldShow49("aaaa", "aaaa", "cccc", "") === false);
+    check("49: banner hides when the only newer commit is the push carrying this code (latest parent is the baked SHA)",
+      shouldShow49("aaaa", "bbbb", "aaaa", "") === false);
+    check("49: banner hides when there is no latest SHA",
+      shouldShow49("aaaa", "", "cccc", "") === false && shouldShow49("aaaa", null, "cccc", "") === false);
+    check("49: dismiss hides the banner until a still-newer SHA appears",
+      shouldShow49("aaaa", "bbbb", "cccc", "bbbb") === false
+      && shouldShow49("aaaa", "dddd", "cccc", "bbbb") === true);
+  }
+  // Pure throttle: due with no record, due after an hour, not
+  // due inside the hour.
+  if (isDue49) {
+    const now49 = Date.now();
+    check("49: check is due with no last check, due after an hour, not due inside the hour",
+      isDue49(undefined, now49) === true && isDue49(0, now49) === true
+      && isDue49(now49 - 61 * 60 * 1000, now49) === true
+      && isDue49(now49 - 60 * 60 * 1000, now49) === true
+      && isDue49(now49 - 30 * 60 * 1000, now49) === false);
+  }
+  // Full flow with a fake chrome.storage.local, a fake fetch
+  // and a fake banner element. The extracted checkForUpdate
+  // resolves its free names through the global object, as the
+  // section 44/45 extractions do for rankingRows.
+  async function runCheck49(opts) {
+    const store49 = { updateCheck: opts.saved || {} };
+    let fetchCalls49 = 0;
+    const banner49 = { hidden: true, dataset: {} };
+    global.UPDATE_KNOWN_SHA = opts.known || "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    global.UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+    global.UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
+    global.fetchJson = async () => { fetchCalls49++; if (opts.fail) throw new Error(opts.fail); return opts.commits; };
+    global.chrome = { storage: { local: {
+      get: (key, cb) => cb({ updateCheck: store49.updateCheck }),
+      set: (obj) => { store49.updateCheck = obj.updateCheck; },
+    } } };
+    global.updateBannerEl = banner49;
+    global.showUpdateBanner = showBanner49;
+    global.hideUpdateBanner = hideBanner49;
+    global.updateBannerShouldShow = shouldShow49;
+    global.updateCheckIsDue = isDue49;
+    await checkForUpdate49();
+    return { banner: banner49, store: store49.updateCheck, fetchCalls: fetchCalls49 };
+  }
+  const newer49 = [{ sha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", parents: [{ sha: "cccccccccccccccccccccccccccccccccccccccc" }] }];
+  const same49 = [{ sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", parents: [{ sha: "9999999999999999999999999999999999999999" }] }];
+  const freshPull49 = [{ sha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", parents: [{ sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }] }];
+  if (checkForUpdate49) {
+    const r1 = await runCheck49({ commits: newer49 });
+    check("49: due check with a newer SHA shows the banner and records the check",
+      r1.banner.hidden === false && r1.banner.dataset.latestSha === "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      && r1.store.latestSha === "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" && typeof r1.store.lastCheckedAt === "number"
+      && r1.fetchCalls === 1);
+    const r2 = await runCheck49({ commits: same49 });
+    check("49: due check with a matching SHA shows nothing",
+      r2.banner.hidden === true && r2.fetchCalls === 1);
+    const r3 = await runCheck49({ commits: freshPull49 });
+    check("49: due check where the only newer commit is the push carrying this code shows nothing",
+      r3.banner.hidden === true && r3.fetchCalls === 1);
+    const r4 = await runCheck49({ saved: { lastCheckedAt: Date.now() - 10 * 60 * 1000, latestSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", latestParentSha: "cccccccccccccccccccccccccccccccccccccccc", dismissedSha: "" }, commits: newer49 });
+    check("49: inside the hour the stored newer SHA re-shows the banner without fetching",
+      r4.banner.hidden === false && r4.fetchCalls === 0);
+    const r5 = await runCheck49({ saved: { lastCheckedAt: Date.now() - 10 * 60 * 1000, latestSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", latestParentSha: "cccccccccccccccccccccccccccccccccccccccc", dismissedSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }, commits: newer49 });
+    check("49: inside the hour a dismissed SHA stays hidden without fetching",
+      r5.banner.hidden === true && r5.fetchCalls === 0);
+    const r6 = await runCheck49({ fail: "network down" });
+    check("49: offline check fails silently, banner stays hidden, nothing throws",
+      r6.banner.hidden === true && r6.fetchCalls === 1);
+    const r7 = await runCheck49({ fail: "HTTP 403" });
+    check("49: API error (rate limit) fails silently, banner stays hidden",
+      r7.banner.hidden === true && r7.fetchCalls === 1);
+    // Dismiss wiring in popup.js: the button hides the banner
+    // and records the dismissed SHA from the banner itself.
+    check("49: Dismiss hides the banner and records the dismissed SHA",
+      popupJs49.indexOf('updateDismissBtn.addEventListener("click"') !== -1
+      && popupJs49.indexOf("hideUpdateBanner();") !== -1
+      && popupJs49.indexOf("dismissedSha: latestSha") !== -1
+      && popupJs49.indexOf("updateBannerEl.dataset.latestSha") !== -1);
+  }
+  // Banner show/hide helpers work on the element directly.
+  if (showBanner49 && hideBanner49) {
+    const el49 = { hidden: true, dataset: {} };
+    global.updateBannerEl = el49;
+    showBanner49("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    const shown49 = el49.hidden === false && el49.dataset.latestSha === "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    hideBanner49();
+    check("49: showUpdateBanner unhides and records the SHA, hideUpdateBanner hides it",
+      shown49 && el49.hidden === true);
+  }
+  const cssNew49 = css49.slice(css49.indexOf("/* Update notifier"));
+  check("49: no em or en dashes in the banner text or the new CSS",
+    panel49.indexOf("—") === -1 && panel49.indexOf("–") === -1
+    && cssNew49.indexOf("—") === -1 && cssNew49.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
