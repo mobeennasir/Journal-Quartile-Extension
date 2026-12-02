@@ -12,11 +12,11 @@ n,title,journal,volume_pages,year,doi
 11,A comparative study of bacterial diversity based on culturable and culture-independent techniques in the rhizosphere of maize (Zea mays L.),Saudi Journal of Biological Sciences,"26 (7), 1344-1351",2019,
 12,Mining of halo-tolerant plant growth promoting rhizobacteria and their impact on wheat (Triticum aestivum L.) under saline conditions,Journal of King Saud University-Science,101372,2021,
 13,Pseudomonas sp. AF-54 containing multiple plant beneficial traits acts as growth enhancer of Helianthus annuus L. under reduced fertilizer input,Microbiological Research,"216, 56-69",2018,
-14,Designing of a multi-epitopes based vaccine against Haemophilius parainfluenzae and its validation through integrated computational approaches,Frontiers in Immunology,"15, 1380732",2024,
-15,Growth stimulatory effect of AHL producing Serratia spp. from potato on homologous and non-homologous host plants,Microbiological Research,"238, 126506",2020,
-16,Achromobacter sp. FB-14 harboring ACC deaminase activity augmented rice growth by upregulating the expression of stress-responsive CIPK genes under salinity stress,Brazilian Journal of Microbiology,"51 (2), 719-728",2020,
+14,Designing of a multi-epitopes based vaccine against Haemophilius parainfluenzae and its validation through integrated computational approaches,Frontiers in Immunology,"15, 1380732",2024,10.3389/fimmu.2024.1380732
+15,Growth stimulatory effect of AHL producing Serratia spp. from potato on homologous and non-homologous host plants,Microbiological Research,"238, 126506",2020,10.1016/j.micres.2020.126506
+16,Achromobacter sp. FB-14 harboring ACC deaminase activity augmented rice growth by upregulating the expression of stress-responsive CIPK genes under salinity stress,Brazilian Journal of Microbiology,"51 (2), 719-728",2020,10.1007/s42770-019-00199-8
 17,Determining critical weed competition periods for black seed,Journal of Animal and Plant Sciences,"23 (1), 216-221",2013,
-18,Protective role of ZnO nanoparticles in soybean seedlings growth and stress management under Cr-enriched conditions,Plant Growth Regulation,"100 (3), 703-716",2023,
+18,Protective role of ZnO nanoparticles in soybean seedlings growth and stress management under Cr-enriched conditions,Plant Growth Regulation,"100 (3), 703-716",2023,10.1007/s10725-023-00965-7
 19,Heterologous expression of azoreductase-encoding gene azrS of Bacillus sp. MR-1/2 for enhanced azo dye decolorization and wastewater treatment,Archives of Microbiology,"202 (8), 2135-2145",2020,
 20,Plant growth-promoting rhizobacteria significantly improves growth attributes and photosynthetic machinery in wheat,Journal of Plant Growth Regulation,"41 (8), 3372-3386",2022,
 21,Lead-Resistant Morganella morganii Rhizobacteria Reduced Lead Toxicity in Arabidopsis thaliana by Improving Growth Physiology and Antioxidant Activities,Agriculture,"12 (8), 1155",2022,
@@ -24,7 +24,7 @@ n,title,journal,volume_pages,year,doi
 23,First report on the probiotic potential of Mammaliicoccus sciuri isolated from raw goat milk,Bioscience of Microbiota Food and Health,"41 (4), 149-159",2022,
 24,Isolation and characterization of sunflower associated bacterial strain with broad spectrum plant growth promoting traits,International Journal of Biosciences,"13 (2), 110-123",2018,
 25,Weed rhizosphere: a source of novel plant growth promoting rhizobacteria (PGPR),International Journal of Biosciences,"13 (1), 224-234",2018,
-26,Heavy metal-resistant rhizobacteria fosters to alleviate the cadmium toxicity in Arabidopsis by upregulating the plant physiological responses,International Journal of Phytoremediation,"26 (4), 557-568",2024,
+26,Heavy metal-resistant rhizobacteria fosters to alleviate the cadmium toxicity in Arabidopsis by upregulating the plant physiological responses,International Journal of Phytoremediation,"26 (4), 557-568",2024,10.1080/15226514.2023.2253923
 27,Mineral solubilizing rhizobacterial strains mediated biostimulation of rhodes grass seedlings,Microorganisms,"11 (10), 2543",2023,
 28,Isolation and characterization of Rhizobium from non-leguminous potato plants: New frontiers in Rhizobium research,Biology and Fertility of Soils,"60 (3), 307-325",2024,
 29,Efficacy of organic-based carrier material for plant beneficial rhizobacteria application in okra under normal and salt-affected soil conditions,Journal of Applied Microbiology,"133 (2), 943-959",2022,
@@ -45,7 +45,7 @@ n,title,journal,volume_pages,year,doi
 44,In silico identification and characterization of nifH protein of Azospirillum strains isolated from Solanum tuberosum L.,Pakistan Journal of Biochemistry and Biotechnology,"4 (2), 23-36",2023,
 45,In silico analysis and functional characterization of phytase enzyme from Bacillus amyloliquefaciens,The Journal of Microbiology and Molecular Genetics,"4 (3), 42-55",2023,
 46,Functionally complementary Bacillus subtilis strains from weed rhizosphere outperform carbendazim in restoring growth and redox homeostasis of Fusarium oxysporum-challenged plants,Physiological and Molecular Plant Pathology,103674,2026,
-47,Food-Grade Bacillus amyloliquefaciens NS56 as a Whole Cell Biocatalyst for Sustainable Feather Waste Valorization,Waste and Biomass Valorization,"17 (7), 3929-3938",2026,
+47,Food-Grade Bacillus amyloliquefaciens NS56 as a Whole Cell Biocatalyst for Sustainable Feather Waste Valorization,Waste and Biomass Valorization,"17 (7), 3929-3938",2026,10.1007/s12649-025-03352-7
 48,Transgenic AVP1 wheat (Triticum aestivum L.) inoculated with plant growth-promoting Azospirillum strains improves biomass and grain yield,Cereal Research Communications,"53 (4), 2189-2198",2025,
 49,Rhizobacterial diversity exhibiting biotic stress tolerance in association with wheat-cotton crop rotation: Implications for plant-microbe interactions and agroecosystem resilience,Biologia Futura,"76 (3), 451-464",2025,
 50,Computational Exploration of Adenylyl Cyclase Type 2 Inhibition by Oleandrin Glycosides via Molecular Docking Studies,Asian Journal of Biotechnology and Genetic Engineering,"7 (1), 1-7",2024,
@@ -54,7 +54,7 @@ n,title,journal,volume_pages,year,doi
 53,Monkeypox and Monkey Fever: Basic Understanding for Better Community Participation in Disease Control,,,2022,
 54,Characterization of Brassica napus (Canola) Germplasm Based on Microsatellite Markers,Biotechnology Journal International,"25 (6), 1-7",2021,
 55,Effect of Protein Diet on Growth Performance and Body Composition of Labeo rohita Reared in Glass Tank,Biotechnology Journal International,"25 (5), 42-51",2021,
-56,Investigation of genetic diversity and phylogenetic relationship of Ctenopharyngodon idella from different regions of Punjab by using SSR Markers,Pure and Applied Biology (PAB),"11 (1), 209-216",2021,
+56,Investigation of genetic diversity and phylogenetic relationship of Ctenopharyngodon idella from different regions of Punjab by using SSR Markers,Pure and Applied Biology (PAB),"11 (1), 209-216",2021,10.19045/bspab.2022.110022
 57,Polymorphic Investigation of ADCY2 and C7 Genes in Local Population of Oral Cancer,Asian Journal of Biochemistry Genetics and Molecular Biology,"9 (4), 23-33",2021,
 58,Polymorphic Investigation of ADCY2 and C7 Genes in Local Population of Oral Cancer,AJBGMB,,2021,
 59,Identifying Genetic Diversity of Cotton Leaf Curl Virus in Commercial Cotton (Gossypium hirsutum L.),Asian Journal of Biochemistry Genetics and Molecular Biology,"9 (4), 1-9",2021,
