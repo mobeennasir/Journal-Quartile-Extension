@@ -222,6 +222,7 @@ async function ensureSjrYear(year) {
 // bare DOI, a doi.org link, or a publisher article URL, as in
 // Phase 1) and "Enter details manually".
 const MODES = ["doi", "manual"];
+const modeTabsEl = document.querySelector(".mode-tabs");
 function setMode(mode) {
   MODES.forEach((m) => {
     const tab = document.getElementById("mode-" + m);
@@ -230,11 +231,40 @@ function setMode(mode) {
     if (tab) { tab.classList.toggle("active", active); tab.setAttribute("aria-selected", active ? "true" : "false"); }
     if (pane) pane.hidden = !active;
   });
+  // Morphing mode tabs (A10, 2 Dec 2026): the sliding highlight
+  // rides on this class, so the highlight glides when the mode
+  // changes. The panes fade in on show (CSS pane-in).
+  if (modeTabsEl) modeTabsEl.classList.toggle("show-manual", mode === "manual");
 }
 MODES.forEach((m) => {
   const tab = document.getElementById("mode-" + m);
   if (tab) tab.addEventListener("click", () => setMode(m));
 });
+
+// ---------- Pointer-reactive glow on the result card (A8) ----------
+// A faint flame radial glow follows the pointer inside the
+// result card. Only two CSS custom properties are updated on
+// pointermove, so the cost is one small repaint per move, and
+// only while the pointer is over the card. The glow fades out
+// in 0.4 s when the pointer leaves (CSS transition). Off
+// entirely under reduced motion: the CSS hides the layer.
+// The listener lives on the card element itself, so it
+// survives layoutResultColumn moving the card between the
+// single section and the full-tab result column.
+if (resultEl) {
+  resultEl.addEventListener("pointermove", (ev) => {
+    const rect = resultEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((ev.clientX - rect.left) / rect.width) * 100;
+    const y = ((ev.clientY - rect.top) / rect.height) * 100;
+    resultEl.style.setProperty("--gx", x.toFixed(1) + "%");
+    resultEl.style.setProperty("--gy", y.toFixed(1) + "%");
+    resultEl.classList.add("glow-on");
+  });
+  resultEl.addEventListener("pointerleave", () => {
+    resultEl.classList.remove("glow-on");
+  });
+}
 
 // ---------- DOI resolution from a publisher URL (unchanged from v3) ----------
 async function resolveDoiFromUrl(raw) {
@@ -2923,12 +2953,12 @@ if (batchMjlBtn) {
 
 // ---------- Update notifier (2 Dec 2026) ----------
 // The extension is loaded unpacked, so Chrome never updates
-// it. On panel open, at most once an hour, the panel asks
-// GitHub for the latest commit and shows a slim banner when a
-// newer version is ready. The user still pulls and reloads by
-// hand; the banner only says there is something new. Any
-// failure (offline, rate limit, API error) fails silently:
-// the panel works exactly as before.
+// it. On panel open, at most once every 15 minutes, the panel
+// asks GitHub for the latest commit and shows a slim banner
+// when a newer version is ready. The user still pulls and
+// reloads by hand; the banner only says there is something
+// new. Any failure (offline, rate limit, API error) fails
+// silently: the panel works exactly as before.
 //
 // UPDATE_KNOWN_SHA is the SHA of the commit this code was
 // pushed from. The parent updates it at every push to the new
@@ -2944,7 +2974,7 @@ if (batchMjlBtn) {
 const UPDATE_KNOWN_SHA = "d7602c0e3f35791f53290fe1f8a59773083b8246";
 const UPDATE_REPO_URL = "https://github.com/mobeennasir/Journal-Quartile-Extension";
 const UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
-const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 // Pure: should the banner show for this latest commit?
 function updateBannerShouldShow(knownSha, latestSha, latestParentSha, dismissedSha) {
@@ -2956,7 +2986,7 @@ function updateBannerShouldShow(knownSha, latestSha, latestParentSha, dismissedS
   if (dismissedSha && dismissedSha === latestSha) return false;
   return true;
 }
-// Pure: is the hourly check due?
+// Pure: is the 15-minute check due?
 function updateCheckIsDue(lastCheckedAt, now) {
   if (!lastCheckedAt) return true;
   return (now - lastCheckedAt) >= UPDATE_CHECK_INTERVAL_MS;
@@ -2980,7 +3010,7 @@ async function checkForUpdate() {
   } catch (err) { return; }
   const now = Date.now();
   if (!updateCheckIsDue(saved.lastCheckedAt, now)) {
-    // Within the hour: re-show a banner for a newer SHA we
+    // Within the 15 minutes: re-show a banner for a newer SHA we
     // already know about, unless it was dismissed.
     if (updateBannerShouldShow(UPDATE_KNOWN_SHA, saved.latestSha, saved.latestParentSha, saved.dismissedSha)) showUpdateBanner(saved.latestSha);
     return;
@@ -3020,5 +3050,5 @@ refreshImportStatus();
 // (mid-batch progress, or the finished results + download).
 restoreBatchLiveState();
 
-// Check once an hour whether a newer version is on GitHub.
+// Check every 15 minutes whether a newer version is on GitHub.
 checkForUpdate();

@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.15 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.15"
+  check("manifest is 0.4.16 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.16"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -1375,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.15, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.15"
+  check("manifest is MV3, version 0.4.16, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.16"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1389,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.15 and has no em or en dashes",
-    readme34.indexOf("0.4.15") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.16 and has no em or en dashes",
+    readme34.indexOf("0.4.16") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1690,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.15",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.15");
+  check("manifest: doaj.org host permission added, version 0.4.16",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.16");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2954,9 +2954,13 @@ async function main() {
     && /#lookup\s*\{[^}]*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/.test(css47)
     && /\.rank-badge\.flame\s*\{\s*background:\s*linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/.test(css47)
     && css47.indexOf("linear-gradient(90deg") === -1);
-  check("A2: mode tabs are a neutral pill container with a burgundy active state, no flame",
+  // A10 (2 Dec 2026) supersedes the A2 active-tab background:
+  // the burgundy now lives on the sliding highlight, and the
+  // active tab is white text over it, transparent itself.
+  check("A2/A10: mode tabs are a neutral pill container with a burgundy sliding highlight, no flame",
     /\.mode-tabs\s*\{[^}]*background:\s*#eef2f5[^}]*border-radius:\s*999px/.test(css47)
-    && /\.mode-tab\.active\s*\{\s*background:\s*#571B1B;\s*color:\s*#fff;/.test(css47)
+    && /\.mode-highlight\s*\{[^}]*background:\s*#571B1B/.test(css47)
+    && /\.mode-tab\.active\s*\{\s*background:\s*transparent;\s*color:\s*#fff;/.test(css47)
     && !/\.mode-tab\s*\{[^}]*#FF5A1F/.test(css47));
   check("A2: file-choose labels are neutral grey outline pills, links and the retry link are burgundy",
     /\.file-label\s*\{[^}]*color:\s*#5b6b7a[^}]*border:\s*1px solid #c3cfda/.test(css47)
@@ -3147,10 +3151,10 @@ async function main() {
 
   console.log("== 49. Update notifier: banner when a newer commit is on GitHub (2 Dec 2026) ==");
   // The extension is loaded unpacked, so Chrome never updates
-  // it. On panel open, at most once an hour, the panel asks
-  // GitHub for the latest commit and shows a slim banner when
-  // a newer version is ready. The user still pulls and reloads
-  // by hand. Any failure fails silently.
+  // it. On panel open, at most once every 15 minutes, the panel
+  // asks GitHub for the latest commit and shows a slim banner
+  // when a newer version is ready. The user still pulls and
+  // reloads by hand. Any failure fails silently.
   const popupJs49 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
   const css49 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
   const panel49 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
@@ -3175,7 +3179,7 @@ async function main() {
   // through the global object (same pattern as section 44/45
   // for rankingRows): set them before calling anything.
   global.UPDATE_KNOWN_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  global.UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+  global.UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
   global.UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
   check("49: notifier helpers are extractable from popup.js",
     !!shouldShow49 && !!isDue49 && !!showBanner49 && !!hideBanner49 && !!checkForUpdate49);
@@ -3201,10 +3205,10 @@ async function main() {
   // The baked-in SHA is a 40-character hex commit SHA.
   const knownSha49 = (popupJs49.match(/const UPDATE_KNOWN_SHA = "([0-9a-f]{40})";/) || [])[1];
   check("49: UPDATE_KNOWN_SHA is baked in as a 40-hex commit SHA", !!knownSha49, knownSha49 || "no match");
-  check("49: update check runs on panel open, at most once an hour, against the commits API",
+  check("49: update check runs on panel open, at most once every 15 minutes, against the commits API",
     popupJs49.indexOf("checkForUpdate();") !== -1
     && popupJs49.indexOf("const UPDATE_COMMITS_URL = \"https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1\";") !== -1
-    && popupJs49.indexOf("const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;") !== -1
+    && popupJs49.indexOf("const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;") !== -1
     && popupJs49.indexOf("chrome.storage.local.get(\"updateCheck\"") !== -1);
   // Pure decision: show, hide, fresh-pull, dismiss.
   if (shouldShow49) {
@@ -3220,15 +3224,15 @@ async function main() {
       shouldShow49("aaaa", "bbbb", "cccc", "bbbb") === false
       && shouldShow49("aaaa", "dddd", "cccc", "bbbb") === true);
   }
-  // Pure throttle: due with no record, due after an hour, not
-  // due inside the hour.
+  // Pure throttle: due with no record, due after 15 minutes,
+  // not due inside 15 minutes.
   if (isDue49) {
     const now49 = Date.now();
-    check("49: check is due with no last check, due after an hour, not due inside the hour",
+    check("49: check is due with no last check, due after 15 minutes, not due inside 15 minutes",
       isDue49(undefined, now49) === true && isDue49(0, now49) === true
-      && isDue49(now49 - 61 * 60 * 1000, now49) === true
-      && isDue49(now49 - 60 * 60 * 1000, now49) === true
-      && isDue49(now49 - 30 * 60 * 1000, now49) === false);
+      && isDue49(now49 - 16 * 60 * 1000, now49) === true
+      && isDue49(now49 - 15 * 60 * 1000, now49) === true
+      && isDue49(now49 - 10 * 60 * 1000, now49) === false);
   }
   // Full flow with a fake chrome.storage.local, a fake fetch
   // and a fake banner element. The extracted checkForUpdate
@@ -3239,7 +3243,7 @@ async function main() {
     let fetchCalls49 = 0;
     const banner49 = { hidden: true, dataset: {} };
     global.UPDATE_KNOWN_SHA = opts.known || "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    global.UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+    global.UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
     global.UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
     global.fetchJson = async () => { fetchCalls49++; if (opts.fail) throw new Error(opts.fail); return opts.commits; };
     global.chrome = { storage: { local: {
@@ -3270,10 +3274,10 @@ async function main() {
     check("49: due check where the only newer commit is the push carrying this code shows nothing",
       r3.banner.hidden === true && r3.fetchCalls === 1);
     const r4 = await runCheck49({ saved: { lastCheckedAt: Date.now() - 10 * 60 * 1000, latestSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", latestParentSha: "cccccccccccccccccccccccccccccccccccccccc", dismissedSha: "" }, commits: newer49 });
-    check("49: inside the hour the stored newer SHA re-shows the banner without fetching",
+    check("49: inside the 15 minutes the stored newer SHA re-shows the banner without fetching",
       r4.banner.hidden === false && r4.fetchCalls === 0);
     const r5 = await runCheck49({ saved: { lastCheckedAt: Date.now() - 10 * 60 * 1000, latestSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", latestParentSha: "cccccccccccccccccccccccccccccccccccccccc", dismissedSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }, commits: newer49 });
-    check("49: inside the hour a dismissed SHA stays hidden without fetching",
+    check("49: inside the 15 minutes a dismissed SHA stays hidden without fetching",
       r5.banner.hidden === true && r5.fetchCalls === 0);
     const r6 = await runCheck49({ fail: "network down" });
     check("49: offline check fails silently, banner stays hidden, nothing throws",
@@ -3303,6 +3307,109 @@ async function main() {
   check("49: no em or en dashes in the banner text or the new CSS",
     panel49.indexOf("—") === -1 && panel49.indexOf("–") === -1
     && cssNew49.indexOf("—") === -1 && cssNew49.indexOf("–") === -1);
+
+  console.log("== 50. Display face (A7), pointer glow (A8), morphing mode tabs (A10); notifier check every 15 minutes (2 Dec 2026) ==");
+  // A7: Anton is embedded as a base64 data URI in popup.css, so
+  // the face ships inside the extension and no remote font is
+  // ever fetched. A8: a faint flame radial glow follows the
+  // pointer inside the result card and fades out in 0.4 s.
+  // A10: one pill container, one sliding highlight, panes
+  // cross-fade in 0.15 s. The notifier interval is 15 minutes
+  // now, not 60: the hourly throttle is why a fresh push did
+  // not show the banner right away.
+  const popupJs50 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  const css50 = fs.readFileSync(path.join(DIR, "..", "popup.css"), "utf8");
+  const panel50 = fs.readFileSync(path.join(DIR, "..", "sidepanel.html"), "utf8");
+  const fontMatch50 = css50.match(/@font-face\s*\{[^}]*font-family:\s*"Anton"[^}]*src:\s*url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)\s*format\("woff2"\);/);
+  check("A7: Anton @font-face embeds a base64 woff2 data URI",
+    !!fontMatch50, fontMatch50 ? "" : "no embedded Anton face");
+  if (fontMatch50) {
+    const fontBytes50 = Buffer.from(fontMatch50[1], "base64");
+    check("A7: the embedded font is a real woff2 (magic wOF2) and stays small, 24.2 KB base64, under the 100 KB cap",
+      fontBytes50.slice(0, 4).toString() === "wOF2" && fontMatch50[1].length < 100 * 1024,
+      "magic " + fontBytes50.slice(0, 4).toString() + ", base64 " + fontMatch50[1].length + " chars");
+  }
+  check("A7: no remote font URL anywhere in the stylesheet, no @import",
+    css50.indexOf("url(http") === -1 && css50.indexOf("@import") === -1);
+  check("A7: the display face applies to badges and h1/h2 only, body text stays system-ui",
+    /\.rank-badge\s*\{[^}]*font-family:\s*"Anton"/.test(css50)
+    && /h1\s*\{[^}]*font-family:\s*"Anton"/.test(css50)
+    && /h2\s*\{[^}]*font-family:\s*"Anton"/.test(css50)
+    && /body\s*\{[^}]*font-family:\s*system-ui/.test(css50));
+  check("A8: the glow is a radial gradient at about 6 percent flame opacity, clipped to the card, fading out in 0.4 s",
+    /\.result::before\s*\{[^}]*background:\s*radial-gradient\(circle 140px at var\(--gx, 50%\) var\(--gy, 0%\), rgba\(255, 90, 31, 0\.06\)/.test(css50)
+    && /\.result\.glow-on::before\s*\{\s*opacity:\s*1;/.test(css50)
+    && /\.result::before\s*\{[^}]*transition:\s*opacity 0\.4s ease/.test(css50)
+    && /\.result\s*\{[^}]*overflow:\s*hidden/.test(css50));
+  check("A8: pointermove sets --gx/--gy and adds glow-on, pointerleave removes it, off under reduced motion",
+    popupJs50.indexOf('resultEl.addEventListener("pointermove"') !== -1
+    && popupJs50.indexOf('resultEl.style.setProperty("--gx"') !== -1
+    && popupJs50.indexOf('resultEl.style.setProperty("--gy"') !== -1
+    && popupJs50.indexOf('resultEl.classList.add("glow-on")') !== -1
+    && popupJs50.indexOf('resultEl.addEventListener("pointerleave"') !== -1
+    && popupJs50.indexOf('resultEl.classList.remove("glow-on")') !== -1
+    && /\.result::before\s*\{\s*display:\s*none;/.test(css50));
+  const flame50 = (css50.match(/linear-gradient\(135deg, #FF9500, #FF5A1F 55%, #FF2D55\)/g) || []).length;
+  check("A8: the glow adds no new flame-gradient surface, still exactly two",
+    flame50 === 2);
+  check("A10: one highlight span sits inside the mode-tabs container, before the first tab",
+    panel50.indexOf('<span class="mode-highlight" aria-hidden="true"></span>') !== -1
+    && panel50.indexOf('class="mode-tabs"') < panel50.indexOf('class="mode-highlight"')
+    && panel50.indexOf('class="mode-highlight"') < panel50.indexOf('id="mode-doi"'));
+  check("A10: the highlight is half the container and glides 0.15 s, manual position is one width plus the gap",
+    /\.mode-highlight\s*\{[^}]*width:\s*calc\(\(100% - 12px\) \/ 2\)[^}]*transition:\s*transform 0\.15s ease/.test(css50)
+    && /\.mode-tabs\.show-manual \.mode-highlight\s*\{\s*transform:\s*translateX\(calc\(100% \+ 4px\)\);/.test(css50)
+    && /\.mode-tab\.active\s*\{\s*background:\s*transparent;\s*color:\s*#fff;/.test(css50));
+  check("A10: panes fade in over 0.15 s, highlight and panes stop under reduced motion",
+    /@keyframes pane-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}/.test(css50)
+    && /\.mode-pane\s*\{\s*animation:\s*pane-in 0\.15s ease-out;/.test(css50)
+    && /\.mode-highlight\s*\{\s*transition:\s*none;/.test(css50)
+    && /\.mode-pane\s*\{\s*animation:\s*none;/.test(css50));
+  // Functional: setMode moves the highlight and swaps the panes.
+  function extractFn50(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+  const setMode50 = eval("(" + extractFn50(popupJs50, "function setMode(mode) {") + ")");
+  if (setMode50) {
+    function fakeEl50() {
+      const classes = new Set();
+      return {
+        classList: { toggle: (c, v) => { if (v) classes.add(c); else classes.delete(c); }, contains: (c) => classes.has(c) },
+        setAttribute: () => {},
+        _classes: classes,
+        hidden: false,
+      };
+    }
+    const els50 = { "mode-doi": fakeEl50(), "mode-manual": fakeEl50(), "pane-doi": fakeEl50(), "pane-manual": fakeEl50() };
+    const container50 = fakeEl50();
+    global.MODES = ["doi", "manual"];
+    global.modeTabsEl = container50;
+    global.document = { getElementById: (id) => els50[id] || null };
+    setMode50("manual");
+    check("A10: setMode manual slides the highlight over and shows the manual pane only",
+      container50._classes.has("show-manual")
+      && els50["mode-manual"]._classes.has("active") && !els50["mode-doi"]._classes.has("active")
+      && els50["pane-manual"].hidden === false && els50["pane-doi"].hidden === true);
+    setMode50("doi");
+    check("A10: setMode doi slides the highlight back and shows the DOI pane only",
+      !container50._classes.has("show-manual")
+      && els50["mode-doi"]._classes.has("active") && !els50["mode-manual"]._classes.has("active")
+      && els50["pane-doi"].hidden === false && els50["pane-manual"].hidden === true);
+  } else {
+    check("A10: setMode is extractable from popup.js", false);
+  }
+  check("50: no em or en dashes in the panel HTML or the new CSS",
+    panel50.indexOf("—") === -1 && panel50.indexOf("–") === -1
+    && css50.slice(css50.indexOf("/* A7 display face")).indexOf("—") === -1
+    && css50.slice(css50.indexOf("/* A7 display face")).indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
