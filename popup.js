@@ -416,6 +416,28 @@ function verdictStripHtml(data, rank) {
   return `<div class="verdict-strip">${qSlot}${wSlot}${ySlot}</div>`;
 }
 
+// JCR metric badges (2 Dec 2026): a second badge row under the
+// verdict strip, same pill language as the Q and W badges —
+// small label, bold value. Only for JCR results, and only the
+// fields the imported JCR row actually has. A JCR row with
+// only quartile and IF shows only the IF badge. SJR-only
+// results get no row at all, and no value is ever invented.
+function jcrMetricBadgesHtml(rank) {
+  if (!rank || rank.source !== "JCR") return "";
+  const badges = [];
+  const add = (label, value) => {
+    if (value === null || value === undefined || value === "") return;
+    badges.push(`<span class="metric-badge"><span class="metric-label">${escapeHtml(label)}</span> ${escapeHtml(String(value))}</span>`);
+  };
+  add("IF", rank.jif);
+  add("Rank", rank.jifRank);
+  add("JCI", rank.jci);
+  add("5-year IF", rank.fiveYearJif);
+  add("Citations", rank.totalCitations);
+  if (!badges.length) return "";
+  return `<div class="jcr-metrics">${badges.join("")}</div>`;
+}
+
 // The rows below the strip: everything the card shows except
 // the title (now a heading above the grid) and the verdict
 // rows the strip already answers. rankingRows stays the single
@@ -453,6 +475,26 @@ function rankingRows(data, rank, sjrNote, sjrDetail) {
   if (rank && rank.source === "JCR") {
     rows.push(["JCR quartile (" + year + ")", rank.quartile ? quartileBadge(rank.quartile) : "—"]);
     rows.push(["Impact Factor — JCR (" + year + ")", jif]);
+    // The rest of the JCR record, as plain label and value rows
+    // when present, so nothing is badge-only. The badge row
+    // above the title carries IF, rank, JCI, 5-year IF and
+    // citations; the grid carries every field.
+    const jcrMetricRow = (label, value) => {
+      if (value === null || value === undefined || value === "") return;
+      rows.push([label + " (" + year + ")", escapeHtml(String(value))]);
+    };
+    jcrMetricRow("JIF rank", rank.jifRank);
+    jcrMetricRow("JIF percentile", rank.jifPercentile);
+    jcrMetricRow("JCI", rank.jci);
+    jcrMetricRow("JCI rank", rank.jciRank);
+    jcrMetricRow("JCI quartile", rank.jciQuartile);
+    jcrMetricRow("JCI percentile", rank.jciPercentile);
+    jcrMetricRow("5-year JIF", rank.fiveYearJif);
+    jcrMetricRow("Total citations", rank.totalCitations);
+    jcrMetricRow("Citable items", rank.citableItems);
+    jcrMetricRow("Immediacy index", rank.immediacyIndex);
+    jcrMetricRow("Eigenfactor score", rank.eigenfactor);
+    jcrMetricRow("Article influence score", rank.articleInfluence);
   } else if (rank && rank.source === "SJR") {
     rows.push(["JCR quartile (" + year + ")", "No JCR data for this year"]);
     rows.push(["Impact Factor — JCR (" + year + ")", "No JCR data for this year"]);
@@ -537,6 +579,7 @@ async function showResult(data, sourceName, opts) {
     `<div class="result-rule"></div>` +
     `<div class="result-source"><span class="${sourceClass}">Source: ${escapeHtml(sourceName)}</span> ` + rankBadge + `</div>` +
     verdictStripHtml(data, rank) +
+    jcrMetricBadgesHtml(rank) +
     `<h3 class="result-title">${escapeHtml(data.title || "—")}</h3>` +
     "<dl>" + rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd${k === "Journal" ? ' class="journal"' : ""}>${v}</dd>`).join("") + "</dl>";
   // Entrance motion (30 Nov 2026): the card fades in and rises
@@ -571,8 +614,9 @@ async function showResult(data, sourceName, opts) {
 // ---------- Copy result as one line (29 Nov 2026) ----------
 // One paste-ready line for the result card, built from the same
 // result object the card renders — never re-derived, so the line
-// always matches the card. JCR: "Microorganisms (2023): JCR Q1,
-// IF 4.2, WoS W (SCIE). Source: Crossref." SJR fallback:
+// always matches the card. JCR: "Microorganisms (2023): JCR Q2,
+// IF 4.2, rank 12/167, JCI 1.05, WoS W (SCIE). Source:
+// Crossref." SJR fallback:
 // "Microorganisms (2023): SJR Q2, WoS W (SCIE). Source:
 // Crossref." The source name drops any " — ..." resolver suffix
 // the card pill carries: the source is Crossref or OpenAlex.
@@ -586,6 +630,8 @@ function buildCopyLine(data, rank, sourceName) {
     const jcrBits = [];
     if (q) jcrBits.push("JCR " + q);
     if (rank.jif !== null && rank.jif !== undefined) jcrBits.push("IF " + rank.jif);
+    if (rank.jifRank) jcrBits.push("rank " + rank.jifRank);
+    if (rank.jci !== null && rank.jci !== undefined) jcrBits.push("JCI " + rank.jci);
     parts.push(jcrBits.length ? jcrBits.join(", ") : "JCR");
   } else if (rank && rank.source === "SJR" && rank.quartile) {
     parts.push("SJR Q" + String(rank.quartile).replace(/^Q/, ""));
@@ -1367,7 +1413,7 @@ function jcrSkippedReasonsText(parsed) {
   const parts = [];
   if (r.noKey) parts.push(r.noKey + " no ISSN or journal");
   if (r.noYear) parts.push(r.noYear + " no year");
-  if (r.noValue) parts.push(r.noValue + " no quartile or Impact Factor");
+  if (r.noValue) parts.push(r.noValue + " no quartile, Impact Factor, JCI or rank");
   return parts.length ? " (" + parts.join(", ") + ")" : "";
 }
 
@@ -1384,9 +1430,10 @@ function renderJcrPreview() {
     if (!f.ok) {
       return `<div class="preview-file">${head}<p class="status error">${escapeHtml(f.refuseReason)}</p>${f.parsed.warnings.length ? `<p class="preview-warnings">${escapeHtml(f.parsed.warnings.join(" "))}</p>` : ""}</div>`;
     }
-    const sample = f.parsed.rows.slice(0, 5).map((row) => `<tr><td>${escapeHtml(DATA.formatIssn(row.issn) || "—")}</td><td>${escapeHtml(row.quartile || "—")}</td><td>${row.jif !== null && row.jif !== undefined ? escapeHtml(String(row.jif)) : "—"}</td></tr>`).join("");
+    const pv = (v) => (v === null || v === undefined || v === "") ? "—" : escapeHtml(String(v));
+    const sample = f.parsed.rows.slice(0, 5).map((row) => `<tr><td>${escapeHtml(DATA.formatIssn(row.issn) || "—")}</td><td>${escapeHtml(row.quartile || "—")}</td><td>${pv(row.jif)}</td><td>${pv(row.jifRank)}</td><td>${pv(row.jci)}</td><td>${pv(row.fiveYearJif)}</td><td>${pv(row.totalCitations)}</td></tr>`).join("");
     return `<div class="preview-file">${head}<p>${f.parsed.rows.length} rows read. ${f.parsed.skipped} skipped${jcrSkippedReasonsText(f.parsed)}.</p>` +
-      `<table class="preview-table"><thead><tr><th>ISSN</th><th>Quartile</th><th>Impact Factor</th></tr></thead><tbody>${sample}</tbody></table>` +
+      `<table class="preview-table"><thead><tr><th>ISSN</th><th>Quartile</th><th>Impact Factor</th><th>Rank</th><th>JCI</th><th>5-year IF</th><th>Citations</th></tr></thead><tbody>${sample}</tbody></table>` +
       (f.parsed.warnings.length ? `<p class="preview-warnings">${escapeHtml(f.parsed.warnings.join(" "))}</p>` : "") +
       `</div>`;
   }).join("");

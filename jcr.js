@@ -177,6 +177,28 @@
     return -1;
   }
 
+  // JCR metric columns: exact names win, then substrings, but a
+  // header naming a different metric must never be grabbed —
+  // "JCI Quartile" contains "quartile", "5 Year JIF" contains
+  // "journalimpactfactor", "JCI Rank" contains "rank". exclude
+  // lists normalised substrings the chosen header must not
+  // contain.
+  function findJcrColumn(headers, candidates, exclude) {
+    const norm = headers.map(normaliseHeader);
+    const blocked = (h) => (exclude || []).some((x) => h.indexOf(x) !== -1);
+    for (const cand of candidates) {
+      for (let i = 0; i < norm.length; i++) {
+        if (norm[i] === cand && !blocked(norm[i])) return i;
+      }
+    }
+    for (const cand of candidates) {
+      for (let i = 0; i < norm.length; i++) {
+        if (norm[i].indexOf(cand) !== -1 && !blocked(norm[i])) return i;
+      }
+    }
+    return -1;
+  }
+
   // ---------- Value parsing ----------
 
   function parseQuartile(value) {
@@ -191,6 +213,21 @@
     if (value === null || value === undefined) return null;
     const n = parseFloat(String(value).replace(/,/g, "").trim());
     return Number.isFinite(n) ? n : null;
+  }
+
+  // A whole-number count (total citations, citable items): commas
+  // are thousands separators here, not decimal commas, so they
+  // are stripped and the result is rounded to a whole number.
+  function parseCount(value) {
+    const n = parseJif(value);
+    return n === null ? null : Math.round(n);
+  }
+
+  // A stored metric that may be absent on old rows: null when
+  // the row simply does not carry the field, so old rows read
+  // as blank instead of breaking the lookup.
+  function metricOrNull(v) {
+    return (v === null || v === undefined) ? null : v;
   }
 
   // SJR score from the real SCImago export: a DECIMAL COMMA
@@ -270,7 +307,19 @@
   //
   // Returns { kind: "jcr", rows, skipped, warnings }.
   // A row: { issn, journal, year, quartile, jif, wosIndex,
-  //          wosCategory, category, sourceFile, editionYear }.
+  //          wosCategory, category, sourceFile, editionYear,
+  //          jifRank, jifPercentile, jci, jciRank, jciQuartile,
+  //          jciPercentile, fiveYearJif, totalCitations,
+  //          citableItems, immediacyIndex, eigenfactor,
+  //          articleInfluence }.
+  // Every metric column is header-detected, never positional,
+  // and every metric is optional: a column may be absent and
+  // the field simply stays empty, never guessed. Numbers use
+  // the same decimal-comma tolerance as the SJR parser; a rank
+  // like "12/167" is kept as plain text, not split. A row is
+  // skipped only when it has no key, no year, or no value at
+  // all — quartile, JIF (including 5-year JIF), JCI or a rank
+  // counts as a value.
   function parseJcrText(text, opts) {
     opts = opts || {};
     const editionYear = opts.editionYear || null; // data year the export covers
@@ -299,19 +348,33 @@
     const colEissn = findColumn(headers, ["eissn"]);
     const colJournal = findJournalColumn(headers);
     const colYear = findColumn(headers, ["jcryear", "year", "datayear"]);
-    const colQuartile = findColumn(headers, ["jifquartile", "quartile", "jcrquartile"]);
-    const colJif = findColumn(headers, ["journalimpactfactor", "impactfactor", "jif"]);
+    const colQuartile = findJcrColumn(headers, ["jifquartile", "quartile", "jcrquartile"], ["jci"]);
+    const colJif = findJcrColumn(headers, ["journalimpactfactor", "impactfactor", "jif"], ["5year", "fiveyear"]);
     const colCategory = findColumn(headers, ["category", "woscategory", "subjectcategory"]);
     const colIndex = findColumn(headers, ["wosindex", "edition", "index", "woscollection"]);
     const colIssnL = findColumn(headers, ["issnl"]);
+    // The full JCR record (2 Dec 2026): rank, percentile, JCI
+    // and the rest, each header-detected and optional.
+    const colJifRank = findJcrColumn(headers, ["jifrank", "journalimpactfactorrank", "rank"], ["jci"]);
+    const colJifPct = findJcrColumn(headers, ["jifpercentile", "percentile"], ["jci"]);
+    const colJci = findJcrColumn(headers, ["journalcitationindicator", "jci"], ["quartile", "percentile", "rank"]);
+    const colJciRank = findJcrColumn(headers, ["jcirank"], []);
+    const colJciQuartile = findJcrColumn(headers, ["jciquartile"], []);
+    const colJciPct = findJcrColumn(headers, ["jcipercentile"], []);
+    const colFiveYearJif = findJcrColumn(headers, ["5yearjournalimpactfactor", "5yearjif", "fiveyearjournalimpactfactor", "fiveyearjif"], []);
+    const colTotalCites = findColumn(headers, ["totalcitations", "totalcites"]);
+    const colCitableItems = findColumn(headers, ["citableitems"]);
+    const colImmediacy = findColumn(headers, ["immediacyindex"]);
+    const colEigenfactor = findColumn(headers, ["eigenfactorscore", "eigenfactor"]);
+    const colArticleInfluence = findColumn(headers, ["articleinfluencescore"]);
 
     if (colIssn === -1 && colJournal === -1) {
       out.warnings.push("No ISSN column and no journal-title column found — cannot key the rows.");
       out.skipped = table.length - headerIdx - 1;
       return out;
     }
-    if (colQuartile === -1 && colJif === -1) {
-      out.warnings.push("No quartile column and no Impact Factor column found — nothing to store. (If this is a Master Journal List export, use the WoS journal list import instead.)");
+    if (colQuartile === -1 && colJif === -1 && colJci === -1 && colJifRank === -1 && colJciRank === -1 && colJciQuartile === -1 && colFiveYearJif === -1) {
+      out.warnings.push("No quartile, Impact Factor, JCI or rank column found — nothing to store. (If this is a Master Journal List export, use the WoS journal list import instead.)");
       out.skipped = table.length - headerIdx - 1;
       return out;
     }
@@ -331,9 +394,25 @@
       const wosIndex = cell(colIndex);
       const wosCategory = wosCategoryFromIndex(wosIndex) || "";
       const category = cell(colCategory);
+      // The rest of the JCR record: rank text is kept whole
+      // ("12/167"), decimals use the SJR decimal-comma rule,
+      // counts strip thousands commas. Absent columns read
+      // blank, never guessed.
+      const jifRank = cell(colJifRank);
+      const jifPercentile = parseSjrScore(cell(colJifPct));
+      const jci = parseSjrScore(cell(colJci));
+      const jciRank = cell(colJciRank);
+      const jciQuartile = parseQuartile(cell(colJciQuartile));
+      const jciPercentile = parseSjrScore(cell(colJciPct));
+      const fiveYearJif = parseSjrScore(cell(colFiveYearJif));
+      const totalCitations = parseCount(cell(colTotalCites));
+      const citableItems = parseCount(cell(colCitableItems));
+      const immediacyIndex = parseSjrScore(cell(colImmediacy));
+      const eigenfactor = parseSjrScore(cell(colEigenfactor));
+      const articleInfluence = parseSjrScore(cell(colArticleInfluence));
       if (!issns.length && !journal) { out.skipped++; out.skippedReasons.noKey++; continue; }
       if (!year) { out.skipped++; out.skippedReasons.noYear++; continue; }
-      if (!quartile && jif === null) { out.skipped++; out.skippedReasons.noValue++; continue; }
+      if (!quartile && jif === null && jci === null && !jifRank && !jciRank && !jciQuartile && fiveYearJif === null) { out.skipped++; out.skippedReasons.noValue++; continue; }
       // One stored row per ISSN so lookup by either ISSN works.
       // Rows with no ISSN are stored once, keyed by journal title.
       const keys = issns.length ? issns : [""];
@@ -344,6 +423,12 @@
           wosIndex: wosIndex, wosCategory: wosCategory,
           category: category, sourceFile: sourceFile,
           editionYear: editionYear || year,
+          jifRank: jifRank, jifPercentile: jifPercentile,
+          jci: jci, jciRank: jciRank, jciQuartile: jciQuartile,
+          jciPercentile: jciPercentile, fiveYearJif: fiveYearJif,
+          totalCitations: totalCitations, citableItems: citableItems,
+          immediacyIndex: immediacyIndex, eigenfactor: eigenfactor,
+          articleInfluence: articleInfluence,
         });
       });
     }
@@ -769,6 +854,21 @@
           journal: row.journal || "", year: year,
           editionYear: row.editionYear || year,
           sourceFile: row.sourceFile || "",
+          // The full JCR record (2 Dec 2026). Old stored rows
+          // do not carry these fields: they read as blank, so
+          // an old row still renders exactly as before.
+          jifRank: row.jifRank || "",
+          jifPercentile: metricOrNull(row.jifPercentile),
+          jci: metricOrNull(row.jci),
+          jciRank: row.jciRank || "",
+          jciQuartile: row.jciQuartile || "",
+          jciPercentile: metricOrNull(row.jciPercentile),
+          fiveYearJif: metricOrNull(row.fiveYearJif),
+          totalCitations: metricOrNull(row.totalCitations),
+          citableItems: metricOrNull(row.citableItems),
+          immediacyIndex: metricOrNull(row.immediacyIndex),
+          eigenfactor: metricOrNull(row.eigenfactor),
+          articleInfluence: metricOrNull(row.articleInfluence),
         };
       }
     }
@@ -1090,7 +1190,12 @@
   // ---------- Results CSV export ----------
 
   var RESULTS_HEADER = ["Title", "Journal", "Year", "ISSN", "DOI",
-    "JCR quartile (year)", "Impact Factor - JCR (year)", "WoS category",
+    "JCR quartile (year)", "Impact Factor - JCR (year)",
+    "JIF rank (year)", "JIF percentile (year)", "JCI (year)", "JCI rank (year)",
+    "JCI quartile (year)", "JCI percentile (year)", "5-year JIF (year)",
+    "Total citations (year)", "Citable items (year)", "Immediacy index (year)",
+    "Eigenfactor (year)", "Article influence (year)",
+    "WoS category",
     "HEC category",
     "SJR quartile - fallback NOT JCR (year)", "Source", "Status / note"];
 
@@ -1103,11 +1208,22 @@
     const hec = rank.hecCategory
       ? "HEC " + rank.hecCategory + " (fallback, NOT JCR/WoS; " + (rank.hecSource || "DOAJ") + ")"
       : "";
+    // The full JCR record (2 Dec 2026): one column per field,
+    // right after the existing JCR columns, filled only for
+    // JCR rows — an SJR or no-data row leaves them blank.
+    const jcrNum = (v) => (isJcr && v !== null && v !== undefined) ? String(v) : "";
+    const jcrText = (v) => isJcr ? (v || "") : "";
     return [
       result.title || "", result.journal || "", result.year || "",
       result.issn || "", result.doi || "",
       isJcr ? (rank.quartile || "") : "",
       isJcr ? (rank.jif === null || rank.jif === undefined ? "" : String(rank.jif)) : "",
+      jcrText(rank.jifRank), jcrNum(rank.jifPercentile),
+      jcrNum(rank.jci), jcrText(rank.jciRank),
+      jcrText(rank.jciQuartile), jcrNum(rank.jciPercentile),
+      jcrNum(rank.fiveYearJif), jcrNum(rank.totalCitations),
+      jcrNum(rank.citableItems), jcrNum(rank.immediacyIndex),
+      jcrNum(rank.eigenfactor), jcrNum(rank.articleInfluence),
       rank.wosCategory || "",
       hec,
       isSjr ? (rank.quartile || "") : "",
@@ -1460,14 +1576,14 @@
       if (liveYearless && meta.sjrRows) {
         const file = latestMetaFile(meta.sjrFiles);
         let text = "SJR data: " + meta.sjrRows + " rows (fallback only, never shown as JCR).";
-        if (file && file.importedAt) text += " " + validUntilText(file.importedAt, "sjr") + ".";
+        if (file && file.importedAt) text += " " + validUntilText(file.importedAt, "sjr", fromDate) + ".";
         return text;
       }
       return "No SJR data imported yet.";
     }
     const file = latestMetaFile(meta.sjrFiles);
     let text = "SJR data saved for " + years.join(", ") + " (fallback only, never shown as JCR).";
-    if (file && file.importedAt) text += " " + validUntilText(file.importedAt, "sjr") + ".";
+    if (file && file.importedAt) text += " " + validUntilText(file.importedAt, "sjr", fromDate) + ".";
     return text;
   }
 

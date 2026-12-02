@@ -157,8 +157,9 @@ async function main() {
     rank: { source: "JCR", quartile: "Q1", jif: 38.138, wosCategory: "W" }, note: "",
   }];
   const outCsv = DATA.resultsToCsv(sample);
-  check("export header has labelled columns", outCsv.startsWith("Title,Journal,Year,ISSN,DOI,JCR quartile (year),Impact Factor - JCR (year),WoS category,HEC category,SJR quartile - fallback NOT JCR (year),Source,Status / note"));
-  check("export row carries JCR values", outCsv.indexOf("Q1,38.138,W") !== -1, outCsv.trim());
+  check("export header has labelled columns", outCsv.startsWith("Title,Journal,Year,ISSN,DOI,JCR quartile (year),Impact Factor - JCR (year),JIF rank (year),JIF percentile (year),JCI (year),JCI rank (year),JCI quartile (year),JCI percentile (year),5-year JIF (year),Total citations (year),Citable items (year),Immediacy index (year),Eigenfactor (year),Article influence (year),WoS category,HEC category,SJR quartile - fallback NOT JCR (year),Source,Status / note"));
+  const outRows = DATA.parseCsv(outCsv);
+  check("export row carries JCR values", outRows.length === 2 && outRows[1][5] === "Q1" && outRows[1][6] === "38.138" && outRows[1][19] === "W", outCsv.trim());
 
   console.log("== 13. Live Crossref DOI lookups (6 known DOIs) ==");
   const liveDois = [
@@ -524,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.12 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.12"
+  check("manifest is 0.4.13 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.13"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -927,9 +928,9 @@ async function main() {
   const csvParsed = DATA.parseCsv(DATA.resultsToCsv(csvResults));
   check("batch CSV: header + all 3 rows, SJR quartile in the SJR column, JCR quartile in the JCR column",
     csvParsed.length === 4
-    && csvParsed[0].indexOf("HEC category") === 8
-    && csvParsed[0].indexOf("SJR quartile - fallback NOT JCR (year)") === 9
-    && csvParsed[1][5] === "Q2" && csvParsed[2][9] === "Q1" && csvParsed[3][0] === "C",
+    && csvParsed[0].indexOf("HEC category") === 20
+    && csvParsed[0].indexOf("SJR quartile - fallback NOT JCR (year)") === 21
+    && csvParsed[1][5] === "Q2" && csvParsed[2][21] === "Q1" && csvParsed[3][0] === "C",
     JSON.stringify(csvParsed));
 
   console.log("== 29. SJR auto-download: out=xls is the working export URL (27 Nov 2026) ==");
@@ -1374,8 +1375,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.12, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.12"
+  check("manifest is MV3, version 0.4.13, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.13"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1388,8 +1389,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.12 and has no em or en dashes",
-    readme34.indexOf("0.4.12") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.13 and has no em or en dashes",
+    readme34.indexOf("0.4.13") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1689,8 +1690,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.12",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.12");
+  check("manifest: doaj.org host permission added, version 0.4.13",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.13");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -3004,6 +3005,145 @@ async function main() {
   check("47: no em or en dashes in the panel HTML or the new CSS",
     panel47.indexOf("—") === -1 && panel47.indexOf("–") === -1
     && cssNew47.indexOf("—") === -1 && cssNew47.indexOf("–") === -1);
+
+  console.log("== 48. Full JCR record: rank, JCI and the rest as badges (2 Dec 2026) ==");
+  // A synthetic JCR export carrying every new column: rank as
+  // plain text ("12/167"), a decimal-comma JCI ("1,05") and a
+  // thousands-comma citation count ("12,543", quoted in CSV).
+  const fullJcr48 = [
+    "Journal,ISSN,JCR Year,JIF Quartile,Journal Impact Factor,JIF Rank,JIF Percentile,Journal Citation Indicator,JCI Rank,JCI Quartile,JCI Percentile,5 Year Journal Impact Factor,Total Citations,Citable Items,Immediacy Index,Eigenfactor Score,Article Influence Score,Category,Edition",
+    "Microorganisms,2076-2607,2023,Q2,4.2,12/167,87.5,\"1,05\",9/167,Q1,92.3,4.8,\"12,543\",312,0.95,0.01234,1.87,Microbiology,SCIE",
+  ].join("\n");
+  const parsed48 = DATA.parseJcrText(fullJcr48, { editionYear: 2023, fileName: "jcr-2023.csv" });
+  const row48 = parsed48.rows[0] || {};
+  check("48: full JCR export parses every new field",
+    parsed48.rows.length === 1 && parsed48.skipped === 0
+    && row48.quartile === "Q2" && row48.jif === 4.2
+    && row48.jifRank === "12/167" && row48.jifPercentile === 87.5
+    && row48.jci === 1.05 && row48.jciRank === "9/167" && row48.jciQuartile === "Q1" && row48.jciPercentile === 92.3
+    && row48.fiveYearJif === 4.8 && row48.totalCitations === 12543 && row48.citableItems === 312
+    && row48.immediacyIndex === 0.95 && row48.eigenfactor === 0.01234 && row48.articleInfluence === 1.87
+    && row48.wosCategory === "W", JSON.stringify(row48));
+  check("48: rank text is kept whole, never split",
+    row48.jifRank === "12/167" && row48.jciRank === "9/167");
+  check("48: decimal-comma JCI parses, thousands-comma citations parse",
+    row48.jci === 1.05 && row48.totalCitations === 12543);
+  // A file with only quartile and JIF still parses, and the
+  // missing fields read blank.
+  const plainJcr48 = DATA.parseJcrText("Journal,ISSN,JCR Year,JIF Quartile,Journal Impact Factor\nMicroorganisms,2076-2607,2023,Q2,4.2", { editionYear: 2023 });
+  const plainRow48 = plainJcr48.rows[0] || {};
+  check("48: quartile-and-JIF-only file parses, new fields blank",
+    plainJcr48.rows.length === 1 && plainRow48.quartile === "Q2" && plainRow48.jif === 4.2
+    && plainRow48.jifRank === "" && plainRow48.jci === null && plainRow48.jciRank === ""
+    && plainRow48.fiveYearJif === null && plainRow48.totalCitations === null);
+  // A JCI-only row and a rank-only row count as values: they
+  // are stored, not skipped.
+  const jciOnly48 = DATA.parseJcrText("Journal,ISSN,JCR Year,Journal Citation Indicator\nMicroorganisms,2076-2607,2023,1.05", { editionYear: 2023 });
+  check("48: a JCI-only row counts as a value and is stored",
+    jciOnly48.rows.length === 1 && jciOnly48.rows[0].jci === 1.05 && jciOnly48.skipped === 0);
+  const rankOnly48 = DATA.parseJcrText("Journal,ISSN,JCR Year,JIF Rank\nMicroorganisms,2076-2607,2023,12/167", { editionYear: 2023 });
+  check("48: a rank-only row counts as a value and is stored",
+    rankOnly48.rows.length === 1 && rankOnly48.rows[0].jifRank === "12/167" && rankOnly48.skipped === 0);
+  // Header guards: a JCI Quartile column is never misread as
+  // the JCR quartile, and a 5-year JIF column never fills the
+  // plain Impact Factor.
+  const jciQOnly48 = DATA.parseJcrText("Journal,ISSN,JCR Year,JCI Quartile\nMicroorganisms,2076-2607,2023,Q1", { editionYear: 2023 });
+  check("48: JCI Quartile alone is not misread as the JCR quartile",
+    jciQOnly48.rows.length === 1 && jciQOnly48.rows[0].quartile === "" && jciQOnly48.rows[0].jciQuartile === "Q1");
+  const fiveOnly48 = DATA.parseJcrText("Journal,ISSN,JCR Year,5 Year Journal Impact Factor\nMicroorganisms,2076-2607,2023,4.8", { editionYear: 2023 });
+  check("48: 5-year JIF alone does not fill the plain Impact Factor",
+    fiveOnly48.rows.length === 1 && fiveOnly48.rows[0].jif === null && fiveOnly48.rows[0].fiveYearJif === 4.8);
+  // Lookup carries the fields; an old stored row without them
+  // still renders, with blanks.
+  const store48 = { jcr: new Map([["20762607|2023", row48]]), sjr: new Map(), mjl: new Map(), hec: new Map() };
+  const rank48 = DATA.lookupRankSync(store48, ["20762607"], 2023);
+  check("48: lookup carries the full JCR record",
+    rank48 && rank48.source === "JCR" && rank48.jifRank === "12/167" && rank48.jci === 1.05
+    && rank48.jciQuartile === "Q1" && rank48.fiveYearJif === 4.8 && rank48.totalCitations === 12543
+    && rank48.eigenfactor === 0.01234);
+  const oldStore48 = { jcr: new Map([["20762607|2023", { issn: "20762607", journal: "Microorganisms", year: 2023, quartile: "Q2", jif: 4.2, wosCategory: "W" }]]), sjr: new Map(), mjl: new Map(), hec: new Map() };
+  const oldRank48 = DATA.lookupRankSync(oldStore48, ["20762607"], 2023);
+  check("48: an old stored row without the fields still renders, fields blank",
+    oldRank48 && oldRank48.source === "JCR" && oldRank48.quartile === "Q2" && oldRank48.jif === 4.2
+    && oldRank48.jifRank === "" && oldRank48.jci === null && oldRank48.fiveYearJif === null
+    && oldRank48.totalCitations === null);
+  // Badge row: only for JCR results, only the fields present.
+  const metricBadges48 = eval("(" + extractFn45(popupJs45, "function jcrMetricBadgesHtml(rank) {") + ")");
+  check("48: JCR badge row holds IF, rank, JCI, 5-year IF and citations badges",
+    !!metricBadges48
+    && metricBadges48(rank48).indexOf('class="metric-badge"') !== -1
+    && metricBadges48(rank48).indexOf("IF") !== -1 && metricBadges48(rank48).indexOf("4.2") !== -1
+    && metricBadges48(rank48).indexOf("12/167") !== -1 && metricBadges48(rank48).indexOf("1.05") !== -1
+    && metricBadges48(rank48).indexOf("4.8") !== -1 && metricBadges48(rank48).indexOf("12543") !== -1
+    && metricBadges48(rank48).indexOf("jcr-metrics") !== -1);
+  check("48: SJR-only result gets no JCR badge row at all",
+    metricBadges48({ source: "SJR", quartile: "Q2", sjr: 1.03, wosCategory: "W" }) === ""
+    && metricBadges48({ source: "none" }) === "" && metricBadges48(null) === "");
+  check("48: JCR row with only quartile and IF shows only the IF badge",
+    metricBadges48({ source: "JCR", quartile: "Q2", jif: 4.2 }) === '<div class="jcr-metrics"><span class="metric-badge"><span class="metric-label">IF</span> 4.2</span></div>');
+  // Detail grid carries every field as a plain row; SJR grid
+  // carries none of them. Section 45 deleted global.rankingRows
+  // at its end, so expose it again for the eval'd grid helper.
+  global.rankingRows = rankingRows44;
+  const gridRows48 = detailRows45({ year: "2023", journal: "Microorganisms", issn: "2076-2607", publisher: "MDPI", biblio: "", doi: "10.3390/microorganisms11102543", title: "T" }, rank48, null, "");
+  const gridLabels48 = gridRows48.map(([k]) => k);
+  check("48: detail grid shows the new JCR fields as plain rows",
+    gridLabels48.includes("JIF rank (2023)") && gridLabels48.includes("JIF percentile (2023)")
+    && gridLabels48.includes("JCI (2023)") && gridLabels48.includes("JCI rank (2023)")
+    && gridLabels48.includes("JCI quartile (2023)") && gridLabels48.includes("5-year JIF (2023)")
+    && gridLabels48.includes("Total citations (2023)") && gridLabels48.includes("Citable items (2023)")
+    && gridLabels48.includes("Immediacy index (2023)") && gridLabels48.includes("Eigenfactor score (2023)")
+    && gridLabels48.includes("Article influence score (2023)")
+    && gridRows48.find(([k]) => k === "JIF rank (2023)")[1] === "12/167"
+    && gridRows48.find(([k]) => k === "JCI (2023)")[1] === "1.05");
+  const sjrGrid48 = detailRows45({ year: "2023", journal: "Microorganisms", issn: "2076-2607", publisher: "MDPI", biblio: "", doi: "10.3390/microorganisms11102543", title: "T" }, { source: "SJR", quartile: "Q2", sjr: 1.03, wosCategory: "W" }, null, "");
+  check("48: SJR grid shows none of the JCR metric rows",
+    !sjrGrid48.map(([k]) => k).some((k) => k.indexOf("JIF rank") === 0 || k.indexOf("JCI") === 0 || k.indexOf("5-year JIF") === 0 || k.indexOf("Total citations") === 0));
+  // Copy line: the full JCR line matches the card, and the old
+  // shape is unchanged when rank and JCI are absent.
+  const copyData48 = { journal: "Microorganisms", year: "2023", title: "T" };
+  check("48: copy line carries rank and JCI for a full JCR result",
+    buildCopyLine45(copyData48, rank48, "Crossref") === "Microorganisms (2023): JCR Q2, IF 4.2, rank 12/167, JCI 1.05, WoS W (SCIE). Source: Crossref.");
+  check("48: copy line without rank or JCI keeps the old shape",
+    buildCopyLine45(copyData48, { source: "JCR", quartile: "Q1", jif: 4.2, wosCategory: "W" }, "Crossref") === "Microorganisms (2023): JCR Q1, IF 4.2, WoS W (SCIE). Source: Crossref.");
+  // CSV: the new columns sit right after the JCR columns and
+  // are filled only for JCR rows.
+  const csv48 = DATA.resultsToCsv([
+    { title: "A", journal: "Microorganisms", year: "2023", issn: "2076-2607", doi: "10.1/a", rank: rank48, note: "" },
+    { title: "B", journal: "J2", year: "2021", issn: "0000-0002", doi: "10.1/b", rank: { source: "SJR", quartile: "Q1", sjr: 2.5, wosCategory: "W" }, note: "" },
+  ]);
+  const csvRows48 = DATA.parseCsv(csv48);
+  check("48: CSV gains the new JCR columns right after the JCR columns, values only on JCR rows",
+    csvRows48[0].indexOf("JIF rank (year)") === 7 && csvRows48[0].indexOf("JCI (year)") === 9
+    && csvRows48[0].indexOf("5-year JIF (year)") === 13 && csvRows48[0].indexOf("Total citations (year)") === 14
+    && csvRows48[0].indexOf("Article influence (year)") === 18
+    && csvRows48[1][7] === "12/167" && csvRows48[1][9] === "1.05" && csvRows48[1][13] === "4.8" && csvRows48[1][14] === "12543"
+    && csvRows48[2][7] === "" && csvRows48[2][9] === "" && csvRows48[2][14] === "", JSON.stringify(csvRows48));
+  // Badge row wiring: it sits between the verdict strip and
+  // the title in showResult, and the preview table shows the
+  // new fields too.
+  check("48: showResult renders the badge row under the strip, before the title",
+    popupJs45.indexOf("verdictStripHtml(data, rank)") !== -1
+    && popupJs45.indexOf("verdictStripHtml(data, rank)") < popupJs45.indexOf("jcrMetricBadgesHtml(rank)")
+    && popupJs45.indexOf("jcrMetricBadgesHtml(rank)") < popupJs45.indexOf("result-title"));
+  check("48: JCR preview table shows Rank, JCI, 5-year IF and Citations columns",
+    popupJs45.indexOf("<th>Rank</th>") !== -1 && popupJs45.indexOf("<th>JCI</th>") !== -1
+    && popupJs45.indexOf("<th>5-year IF</th>") !== -1 && popupJs45.indexOf("<th>Citations</th>") !== -1
+    && popupJs45.indexOf("pv(row.jifRank)") !== -1 && popupJs45.indexOf("pv(row.totalCitations)") !== -1);
+  // CSS: metric badges use the burgundy tint, pop with the
+  // verdict badges, respect reduced motion, and add no third
+  // flame surface.
+  check("48: CSS styles the metric badges and the badge row",
+    css45.indexOf(".jcr-metrics {") !== -1 && css45.indexOf(".metric-badge {") !== -1
+    && css45.indexOf(".metric-badge .metric-label") !== -1
+    && css45.indexOf("background: #f3e8e8;") !== -1
+    && css45.indexOf(".result.enter .metric-badge { animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both; }") !== -1
+    && css45.indexOf(".result.enter .metric-badge { animation: none; }") !== -1);
+  check("48: still exactly two flame-gradient surfaces, the metric badges add none",
+    (css45.match(/linear-gradient\(135deg, #FF9500/g) || []).length === 2);
+  const cssNew48 = css45.slice(css45.indexOf("/* JCR metric badges"));
+  check("48: no em or en dashes in the new CSS block",
+    cssNew48.indexOf("—") === -1 && cssNew48.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));

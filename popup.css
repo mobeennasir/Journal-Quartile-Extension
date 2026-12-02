@@ -409,3 +409,28 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 @media (prefers-reduced-motion: reduce) {
   .result.enter, .result.enter dl > *, .result.enter .rank-badge { animation: none; }
 }
+
+/* JCR metric badges (2 Dec 2026): a second badge row under the
+   verdict strip, same pill language as the Q and W badges.
+   Small label, bold value, burgundy tint, never flame, so the
+   one-flame rule from A2 still holds. Only the fields the
+   imported JCR row has are rendered. The badges pop with the
+   verdict badges on the card entrance. */
+.jcr-metrics { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.metric-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  background: #f3e8e8;
+  color: #571B1B;
+  vertical-align: middle;
+}
+.metric-badge .metric-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
+.result.enter .metric-badge { animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both; }
+@media (prefers-reduced-motion: reduce) {
+  .result.enter .metric-badge { animation: none; }
+}
