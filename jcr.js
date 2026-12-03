@@ -792,6 +792,27 @@
   MemoryStore.prototype.getRank = function (issns, year) {
     return Promise.resolve(lookupRankSync(this, issns, year));
   };
+  // Journal titles by exact normalised match (3 Dec 2026):
+  // SJR and JCR rows for the year, MJL and HEC rows without
+  // one. The match is the pure matchJournalTitles helper, so
+  // both stores answer the same way. A full-store scan is a
+  // user-triggered one-off, not a per-row cost.
+  MemoryStore.prototype.findJournalByTitle = function (year, title) {
+    const rows = [];
+    const take = (map, yearFilter) => {
+      if (!map) return;
+      map.forEach((row) => {
+        if (!row) return;
+        if (yearFilter && row.year !== year) return;
+        rows.push(row);
+      });
+    };
+    take(this.sjr, true);
+    take(this.jcr, true);
+    take(this.mjl, false);
+    take(this.hec, false);
+    return Promise.resolve(matchJournalTitles(rows, title));
+  };
   MemoryStore.prototype.getMeta = function () {
     return Promise.resolve({
       jcrFiles: this.meta.jcrFiles.slice(),
@@ -912,6 +933,45 @@
              wosIndex: "", category: "", journal: "", year: year,
              hecCategory: hecCategory, hecSource: hecSource,
              editionYear: null, sourceFile: "" };
+  }
+
+  // ---------- Journal title matching (3 Dec 2026) ----------
+  // DOI-less problem rows are ranked by journal name + year.
+  // Journal names are unreliable as a key, so the match is
+  // exact after normalisation only: case, punctuation and
+  // whitespace are ignored, but a near match is not a match
+  // (Phytopharmacology Research Journal is not Phytotherapy
+  // Research; Journal of Biotech Research is not Research
+  // Journal of Biotechnology). Rows are { journal, issn } from
+  // any title-carrying store: SJR and JCR for the year, MJL and
+  // HEC without a year. Returns { status, issns, titles }:
+  // "one" carries every ISSN of the one matched journal (print
+  // + online, and the same title in several stores), "many"
+  // when the matched rows carry more than one distinct loose
+  // title, "none" when nothing matches.
+  function normaliseJournalTitle(title) {
+    return String(title || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function looseJournalTitle(title) {
+    return String(title || "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function matchJournalTitles(rows, title) {
+    const want = normaliseJournalTitle(title);
+    const out = { status: "none", issns: [], titles: [] };
+    if (!want) return out;
+    const matches = (rows || []).filter((r) => r && r.issn && normaliseJournalTitle(r.journal) === want);
+    if (!matches.length) return out;
+    const loose = [];
+    const issns = [];
+    matches.forEach((r) => {
+      const l = looseJournalTitle(r.journal);
+      if (loose.indexOf(l) === -1) loose.push(l);
+      if (issns.indexOf(r.issn) === -1) issns.push(r.issn);
+    });
+    out.issns = issns;
+    out.titles = loose;
+    out.status = loose.length > 1 ? "many" : "one";
+    return out;
   }
 
   // IndexedDB store (browser only). Same interface as MemoryStore.
@@ -1135,6 +1195,36 @@
       };
       tx.onerror = () => reject(tx.error || new Error("IndexedDB read failed."));
       tryJcr(0);
+    }));
+  };
+  // Journal titles by exact normalised match (3 Dec 2026):
+  // same scan as the MemoryStore, one getAll per title-carrying
+  // store in a single readonly transaction. A user-triggered
+  // one-off, not a per-row cost.
+  IdbStore.prototype.findJournalByTitle = function (year, title) {
+    const self = this;
+    return self._open().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(["sjr", "jcr", "mjl", "hec"], "readonly");
+      const rows = [];
+      let pending = 4;
+      const done = () => { if (--pending === 0) resolve(matchJournalTitles(rows, title)); };
+      const collect = (name, yearFilter) => {
+        const req = tx.objectStore(name).getAll();
+        req.onsuccess = () => {
+          (req.result || []).forEach((row) => {
+            if (!row) return;
+            if (yearFilter && row.year !== year) return;
+            rows.push(row);
+          });
+          done();
+        };
+        req.onerror = done;
+      };
+      collect("sjr", true);
+      collect("jcr", true);
+      collect("mjl", false);
+      collect("hec", false);
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB read failed."));
     }));
   };
   IdbStore.prototype.getMeta = function () {
@@ -1865,6 +1955,7 @@
     wosProgressText: wosProgressText, wosPassText: wosPassText, batchRowsNeedingWosCheck: batchRowsNeedingWosCheck, mjlRecheckNoteText: mjlRecheckNoteText, resolveBatchSjrRank: resolveBatchSjrRank,
     batchPhaseLabel: batchPhaseLabel, batchCountText: batchCountText,
     batchProblemRows: batchProblemRows, problemRowReason: problemRowReason,
+    normaliseJournalTitle: normaliseJournalTitle, looseJournalTitle: looseJournalTitle, matchJournalTitles: matchJournalTitles,
     dataSummaryText: dataSummaryText, jcrPreviewYearOk: jcrPreviewYearOk,
     buildBatchLiveState: buildBatchLiveState, batchLiveStateIsFresh: batchLiveStateIsFresh, batchEntryState: batchEntryState,
   };

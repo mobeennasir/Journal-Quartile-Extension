@@ -2784,17 +2784,33 @@ function renderBatchProblems(results) {
     btn.type = "button";
     btn.className = "ghost";
     btn.textContent = "Re-check";
+    const manualBtn = document.createElement("button");
+    manualBtn.type = "button";
+    manualBtn.className = "ghost";
+    manualBtn.textContent = "Rank by journal and year";
     const status = document.createElement("span");
     status.className = "problem-status";
     btn.addEventListener("click", async () => {
       btn.disabled = true;
+      manualBtn.disabled = true;
       input.disabled = true;
       await recheckProblemRow(p.index, input.value.trim(), status);
+      btn.disabled = false;
+      manualBtn.disabled = false;
+      input.disabled = false;
+    });
+    manualBtn.addEventListener("click", async () => {
+      manualBtn.disabled = true;
+      btn.disabled = true;
+      input.disabled = true;
+      await rankProblemRowByJournal(p.index, status);
+      manualBtn.disabled = false;
       btn.disabled = false;
       input.disabled = false;
     });
     rowEl.appendChild(input);
     rowEl.appendChild(btn);
+    rowEl.appendChild(manualBtn);
     rowEl.appendChild(status);
     item.appendChild(titleEl);
     if (metaEl.textContent) item.appendChild(metaEl);
@@ -2926,6 +2942,80 @@ async function recheckProblemRow(index, doiText, statusEl) {
   // No stop check here on purpose: a manual re-check runs to
   // completion even if a stop flag from an earlier batch is
   // still set. Only the two batch-run callers pass shouldStop.
+  await fetchBatchWoSCategories();
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    try { chrome.storage.local.set({ lastBatch: batchResults }); } catch (err) { /* best-effort */ }
+  }
+  refreshImportStatus();
+  renderBatchProblems(batchResults);
+}
+
+// Manual fix for a DOI-less problem row (3 Dec 2026): rank
+// the row from the journal name and year already in it. The
+// journal name is matched exactly (after normalisation)
+// against the stored data to get the ISSNs, then the row runs
+// the same rank lookup and the same WoS pass as a DOI-fixed
+// row. A near match is never used: no match, or more than one
+// journal, leaves the row in the list with a plain message and
+// no re-render, so the message stays on screen. A journal
+// verified absent from every source is recorded as not ranked
+// by the WoS pass and leaves the list, since the problem is
+// answered, not left unknown. No name field: the row's own
+// journal name and year are used as-is.
+async function rankProblemRowByJournal(index, statusEl) {
+  const row = (batchFileRows && batchFileRows[index]) || null;
+  const stored = batchResults[index];
+  if (!stored && !row) return;
+  const title = row ? row.title : stored.title;
+  const journal = row ? row.journal : stored.journal;
+  const year = row ? row.year : stored.year;
+  const yearNum = parseInt(year, 10);
+  if (!journal || !yearNum) {
+    if (statusEl) statusEl.textContent = "This row has no journal name or year to rank by.";
+    return;
+  }
+  if (statusEl) statusEl.textContent = "Matching journal…";
+  let match = null;
+  try {
+    match = await getStore().findJournalByTitle(yearNum, journal);
+  } catch (err) {
+    match = null;
+  }
+  if (!match || match.status === "none") {
+    if (statusEl) statusEl.textContent = "No matching journal in the stored data.";
+    return;
+  }
+  if (match.status === "many") {
+    if (statusEl) statusEl.textContent = "More than one journal matches that name, check the journal name.";
+    return;
+  }
+  const issns = [];
+  (match.issns || []).forEach((issn) => { if (issn && issns.indexOf(issn) === -1) issns.push(issn); });
+  if (row && row.issn) {
+    const extra = DATA.normaliseIssn(row.issn);
+    if (extra && issns.indexOf(extra) === -1) issns.push(extra);
+  }
+  if (!issns.length) {
+    if (statusEl) statusEl.textContent = "No matching journal in the stored data.";
+    return;
+  }
+  if (statusEl) statusEl.textContent = "Checking…";
+  let rank = await safeGetRank(issns, yearNum);
+  let sjrState = "";
+  if (rank && rank.source === "SJR") sjrState = "ready";
+  else if (rank && rank.source === "JCR") sjrState = "jcr";
+  if (rank && rank.source === "none" && yearNum) {
+    const resolved = await DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, yearNum, rank, sjrYearCoveredNow);
+    rank = resolved.rank;
+    sjrState = resolved.sjrState;
+  }
+  const found = { data: { title: title, journal: journal, year: String(yearNum), issns: issns, issn: issns[0] ? DATA.formatIssn(issns[0]) : "", doi: "" }, resolvedBy: "Rank by journal and year" };
+  const result = batchRowToResult(row || { title: title, journal: journal, year: year, doi: "" }, found, rank, found.resolvedBy, sjrState);
+  batchResults[index] = result;
+  if (statusEl) statusEl.textContent = "Found. Checking WoS category…";
+  // No stop check here on purpose, like recheckProblemRow: a
+  // manual fix runs to completion even if a stop flag from an
+  // earlier batch is still set.
   await fetchBatchWoSCategories();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     try { chrome.storage.local.set({ lastBatch: batchResults }); } catch (err) { /* best-effort */ }

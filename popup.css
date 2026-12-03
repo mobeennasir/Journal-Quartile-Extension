@@ -133,7 +133,7 @@ input::placeholder { color: #8a97a5; }
 .result-title { font-size: 15px; font-weight: 700; line-height: 1.35; color: #571B1B; margin: 0 0 10px; }
 .source {
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 3px 9px;
@@ -151,7 +151,7 @@ input::placeholder { color: #8a97a5; }
 .result a { color: #571B1B; text-decoration: none; }
 .result a:hover { text-decoration: underline; }
 
-.foot { margin-top: 12px; color: #8a97a5; font-size: 11.5px; text-align: center; }
+.foot { margin-top: 12px; color: #5b6b7a; font-size: 12px; text-align: center; }
 .credit { margin-top: 6px; color: #571b1b; font-size: 12px; font-weight: 700; text-align: center; }
 .credit::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #571B1B; margin-right: 6px; }
 
@@ -207,10 +207,11 @@ select {
 select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18); }
 /* File-choose buttons, classy pass 3 Dec 2026: every "Choose …"
    is one solid navy pill with white text, a soft shadow and a
-   small up arrow, so the picker reads as a real action instead
-   of a grey outline. The file name sits beside it as a soft
-   dashed chip. Navy #12324f is the upload colour from v0.4.0;
-   no flame gradient, so the A2 one flame rule still holds. */
+   Lucide upload icon in the markup, so the picker reads as a
+   real action instead of a grey outline. The file name sits
+   beside it as a soft dashed chip. Navy #12324f is the upload
+   colour from v0.4.0; no flame gradient, so the A2 one flame
+   rule still holds. */
 .file-label {
   display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 8px 18px; font-size: 13px; font-weight: 600;
   color: #fff; background: #12324f; border: 1px solid #12324f;
@@ -218,16 +219,15 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   box-shadow: 0 2px 6px rgba(18, 50, 79, 0.28);
   transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
-.file-label::before { content: "\2191"; font-size: 14px; line-height: 1; }
 .file-label:hover { background: #0e283f; box-shadow: 0 4px 10px rgba(18, 50, 79, 0.32); transform: translateY(-1px); }
 .file-label:active { transform: translateY(0); box-shadow: 0 1px 3px rgba(18, 50, 79, 0.28); }
 .file-label:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.25), 0 2px 6px rgba(18, 50, 79, 0.28); }
-.file-name { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 12px; font-size: 12.5px; color: rgba(87, 27, 27, 0.8); background: rgba(87, 27, 27, 0.04); border: 1px dashed rgba(87, 27, 27, 0.28); border-radius: 999px; margin-left: 8px; }
+.file-name { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 12px; font-size: 12.5px; color: rgba(87, 27, 27, 0.8); background: rgba(87, 27, 27, 0.04); border: 1px dashed rgba(87, 27, 27, 0.28); border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) {
   .file-label { transition: none; }
   .file-label:hover { transform: none; }
 }
-.batch-controls { margin-top: 8px; }
+.batch-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .button-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .button-row .primary { width: auto; flex: 1; margin-top: 0; min-width: 200px; }
 .button-row .ghost { margin: 0; flex: 1; min-width: 200px; }
@@ -321,10 +321,19 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   .result-title { font-size: 18px; line-height: 1.4; }
   .result dl { grid-template-columns: 190px 1fr; row-gap: 10px; column-gap: 16px; font-size: 14px; }
   .result dt { font-size: 13px; padding-top: 2px; }
-  .source { font-size: 12px; margin-bottom: 12px; }
+  .source { margin-bottom: 12px; }
   .status { font-size: 14px; }
   .foot { margin-top: 18px; font-size: 12.5px; }
   .ghost { font-size: 13px; padding: 8px 16px; }
+  /* Wide-view scale steps, 3 Dec 2026: every control moves
+     with the body instead of staying at its panel size. */
+  input, select { font-size: 15px; }
+  .primary { font-size: 15px; }
+  .mode-tab { font-size: 13.5px; }
+  h3 { font-size: 14px; }
+  .file-label { font-size: 14px; }
+  .file-name { font-size: 13px; }
+  .problem-fix .ghost { font-size: 13px; }
 }
 
 @media (min-width: 1100px) {
@@ -336,10 +345,12 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
    of the rows that need a human, one collapsed import section,
    and a preview card that shows a JCR file before it is stored. */
 .linklike {
-  background: none; border: none; padding: 0;
+  background: none; border: none; padding: 4px 8px; margin: -4px -8px;
+  border-radius: 999px;
   color: #571B1B; font: inherit; font-weight: 700;
   text-decoration: underline; cursor: pointer;
 }
+.linklike:hover { background: rgba(87, 27, 27, 0.06); }
 .data-section .data-toggle {
   display: flex; align-items: center; gap: 10px; width: 100%;
   background: none; border: none; padding: 0;
@@ -382,7 +393,7 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 .problem-status { font-size: 12.5px; color: #5b6b7a; }
 .preview {
   border: 1px solid #e6ebf0; border-radius: 10px;
-  padding: 10px 12px; margin-top: 10px; background: #fff;
+  padding: 10px 12px; margin-top: 10px; background: #fff; overflow-x: auto;
 }
 .preview-title { font-weight: 700; margin: 0 0 6px; }
 .preview p { margin: 6px 0; }
@@ -467,7 +478,7 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
   color: #571B1B;
   vertical-align: middle;
 }
-.metric-badge .metric-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
+.metric-badge .metric-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
 .result.enter .metric-badge { animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both; }
 @media (prefers-reduced-motion: reduce) {
   .result.enter .metric-badge { animation: none; }
@@ -487,13 +498,13 @@ select:focus { border-color: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.
 .update-banner > * { position: relative; z-index: 1; }
 .update-mark { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: #FF5A1F; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18), 0 0 12px rgba(255, 90, 31, 0.45); }
 .update-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-.update-eyebrow { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(87, 27, 27, 0.72); }
+.update-eyebrow { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(87, 27, 27, 0.8); }
 .update-text > span:last-child { font-weight: 500; }
 .update-banner::before { content: ""; position: absolute; width: 120px; height: 120px; left: -40px; top: -60px; background: rgba(255, 90, 31, 0.25); border-radius: 50%; filter: blur(30px); pointer-events: none; }
 .update-banner::after { content: ""; position: absolute; width: 100px; height: 100px; right: -30px; bottom: -50px; background: rgba(255, 149, 0, 0.18); border-radius: 50%; filter: blur(28px); pointer-events: none; }
 .update-banner > * { position: relative; z-index: 1; }
-.update-banner a { color: #fff; background: #571B1B; font-weight: 600; text-decoration: none; padding: 5px 12px; border-radius: 999px; }
-.update-banner .ghost { margin-left: auto; padding: 5px 12px; font-size: 13px; color: #571B1B; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(87, 27, 27, 0.25); border-radius: 999px; }
+.update-banner a { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: #fff; background: #571B1B; font-weight: 600; text-decoration: none; padding: 7px 14px; border-radius: 999px; }
+.update-banner .ghost { margin-left: auto; flex-shrink: 0; padding: 7px 14px; font-size: 13px; color: #571B1B; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(87, 27, 27, 0.25); border-radius: 999px; }
 @keyframes banner-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .update-banner { animation: none; }
@@ -558,3 +569,41 @@ h2 { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; letter-
   .mode-highlight { transition: none; }
   .mode-pane { animation: none; }
 }
+
+/* Icons, focus and small layout fixes, 3 Dec 2026. Lucide
+   (ISC licence), one pack, one stroke weight, currentColor
+   so each icon takes its button's text colour. Static
+   controls carry the SVG in the markup (class "icon"). The
+   five buttons whose label JS rewrites on every state change
+   (Look up, Run, Stop, Copy result, Import these rows) carry
+   the same Lucide paths as data-URI backgrounds on ::before,
+   so the icon survives the textContent writes. No new flame
+   surface. */
+.icon { width: 16px; height: 16px; flex: 0 0 auto; vertical-align: -3px; }
+button .icon { margin-right: 7px; }
+h2 .icon, h3 .icon { margin-right: 6px; }
+.foot .icon { width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px; }
+.update-banner a .icon { width: 13px; height: 13px; }
+#lookup::before, #batch-run::before, #batch-stop::before, #copy-result::before, #jcr-import::before {
+  content: ""; display: inline-block; width: 16px; height: 16px;
+  margin-right: 8px; vertical-align: -3px;
+  background-position: center; background-size: contain; background-repeat: no-repeat;
+}
+#lookup::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22m21%2021-4.34-4.34%22%20%2F%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%228%22%20%2F%3E%3C%2Fsvg%3E"); }
+#batch-run::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M5%205a2%202%200%200%201%203.008-1.728l11.997%206.998a2%202%200%200%201%20.003%203.458l-12%207A2%202%200%200%201%205%2019z%22%20%2F%3E%3C%2Fsvg%3E"); }
+#batch-stop::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23571B1B%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20width%3D%2218%22%20height%3D%2218%22%20x%3D%223%22%20y%3D%223%22%20rx%3D%222%22%20%2F%3E%3C%2Fsvg%3E"); }
+#copy-result::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23571B1B%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20width%3D%2214%22%20height%3D%2214%22%20x%3D%228%22%20y%3D%228%22%20rx%3D%222%22%20ry%3D%222%22%20%2F%3E%3Cpath%20d%3D%22M4%2016c-1.1%200-2-.9-2-2V4c0-1.1.9-2%202-2h10c1.1%200%202%20.9%202%202%22%20%2F%3E%3C%2Fsvg%3E"); }
+#jcr-import::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203v12%22%20%2F%3E%3Cpath%20d%3D%22m8%2011%204%204%204-4%22%20%2F%3E%3Cpath%20d%3D%22M8%205H4a2%202%200%200%200-2%202v10a2%202%200%200%200%202%202h16a2%202%200%200%200%202-2V7a2%202%200%200%200-2-2h-4%22%20%2F%3E%3C%2Fsvg%3E"); }
+/* Focus: buttons and links had no visible focus ring of
+   their own, only inputs and selects did. One soft flame
+   ring for every keyboard stop. */
+button:focus-visible, a:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18); }
+.toggle input:focus-visible { outline: 3px solid rgba(255, 90, 31, 0.25); outline-offset: 1px; }
+/* SJR year row: the label and select were each on their own
+   line, the label floating alone. One compact inline row. */
+.button-row label { display: inline-flex; align-items: center; margin: 0; flex: 0 0 auto; }
+.button-row select { width: auto; min-width: 90px; flex: 0 0 auto; }
+/* Empty status lines still took their 10 px top margin, so
+   two blank paragraphs sat between the batch buttons and
+   the progress bar. Collapse them until they carry text. */
+.status:empty:not(.loading) { display: none; }

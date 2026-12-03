@@ -525,8 +525,8 @@ async function main() {
   check("background handles fetchMjlCategory and fetchSjrExport messages",
     bgJs.indexOf('message.type === "fetchMjlCategory"') !== -1
     && bgJs.indexOf('message.type === "fetchSjrExport"') !== -1);
-  check("manifest is 0.4.20 with MJL, SJR and DOAJ host permissions",
-    manifest.version === "0.4.20"
+  check("manifest is 0.4.21 with MJL, SJR and DOAJ host permissions",
+    manifest.version === "0.4.21"
     && manifest.host_permissions.indexOf("https://mjl.clarivate.com/*") !== -1
     && manifest.host_permissions.indexOf("https://www.scimagojr.com/*") !== -1
     && manifest.host_permissions.indexOf("https://scimagojr.com/*") !== -1
@@ -574,7 +574,7 @@ async function main() {
   check("primary buttons share one style with a soft shadow",
     /\.primary\s*\{[^}]*box-shadow:\s*0 1px 3px/.test(css));
   check("file-choose buttons are consistent inline-flex tap targets",
-    /\.file-label\s*\{[^}]*display:\s*inline-flex[^}]*min-height:\s*36px/.test(css));
+    /\.file-label\s*\{[^}]*display:\s*inline-flex[^}]*min-height:\s*38px/.test(css));
   check("checkbox toggle has its own rule (not the full-width input style)",
     /\.toggle\s*\{[^}]*display:\s*flex/.test(css) && /\.toggle input\s*\{[^}]*width:\s*auto/.test(css));
   // A9 (30 Nov 2026): the sections live in .split-main now.
@@ -644,9 +644,14 @@ async function main() {
     popupJs.indexOf('sendBackgroundMessage({ type: "fetchMjlCategory", issns: issns || [], journal: journal || "" }, 90000)') !== -1);
   check("popup shows a distinct message when the WoS site blocks the check",
     popupJs.indexOf("Unknown — WoS site blocked the check") !== -1);
-  // Flame Q theme: no teal or navy left in the stylesheet.
-  check("Flame Q theme: no teal (#0f766e) or navy (#12324f) left in popup.css",
-    css.indexOf("#0f766e") === -1 && css.indexOf("#12324f") === -1 && css.indexOf("#0b5e57") === -1);
+  // Flame Q theme: no teal left in the stylesheet. Navy is the
+  // user-ordered upload colour (3 Dec 2026) and lives only in
+  // the file-choose pill.
+  const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  check("Flame Q theme: no teal left; navy lives only in the file-choose pill",
+    cssNoComments.indexOf("#0f766e") === -1 && cssNoComments.indexOf("#0b5e57") === -1
+    && /\.file-label\s*\{[^}]*#12324f/.test(cssNoComments)
+    && cssNoComments.replace(/\.file-label\s*\{[^}]*\}/, "").indexOf("#12324f") === -1);
   // A2 (30 Nov 2026) supersedes the flame-gradient button
   // rules below: the gradient lives only on the Look up button
   // and the Q badge. Primary buttons, the upload button, the
@@ -1379,8 +1384,8 @@ async function main() {
   check("manifest name and author are the owner's, no internal Phase label",
     manifest34.name === "Journal Quartile Extension" && manifest34.author === "Mobeen Nasir"
     && manifest34.name.indexOf("Phase") === -1 && String(manifest34.action.default_title).indexOf("Phase") === -1);
-  check("manifest is MV3, version 0.4.20, host permissions scoped",
-    manifest34.manifest_version === 3 && manifest34.version === "0.4.20"
+  check("manifest is MV3, version 0.4.21, host permissions scoped",
+    manifest34.manifest_version === 3 && manifest34.version === "0.4.21"
     && manifest34.host_permissions.indexOf("<all_urls>") === -1
     && manifest34.host_permissions.every((h) => h.indexOf("*://*/*") === -1));
   const pngSize = (file) => {
@@ -1393,8 +1398,8 @@ async function main() {
   check("side panel open trigger uses openPanelOnActionClick",
     fs.readFileSync(path.join(DIR, "..", "background.js"), "utf8").indexOf("openPanelOnActionClick: true") !== -1);
   const readme34 = fs.readFileSync(path.join(DIR, "..", "README.md"), "utf8");
-  check("README states version 0.4.20 and has no em or en dashes",
-    readme34.indexOf("0.4.20") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
+  check("README states version 0.4.21 and has no em or en dashes",
+    readme34.indexOf("0.4.21") !== -1 && readme34.indexOf("\u2014") === -1 && readme34.indexOf("\u2013") === -1);
   // Security: no code execution from data, no secrets, no trackers.
   const allJs34 = ["popup.js", "background.js", "jcr.js", "shared.js", "net.js", "freedata.js"]
     .map((f) => fs.readFileSync(path.join(DIR, "..", f), "utf8")).join("\n");
@@ -1694,8 +1699,8 @@ async function main() {
     panel36.indexOf('id="hec-file"') !== -1 && panel36.indexOf('id="hec-import"') !== -1
     && panel36.indexOf('id="hec-status"') !== -1 && panel36.indexOf("Import HEC data") !== -1);
   const manifest36 = JSON.parse(fs.readFileSync(path.join(DIR, "..", "manifest.json"), "utf8"));
-  check("manifest: doaj.org host permission added, version 0.4.20",
-    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.20");
+  check("manifest: doaj.org host permission added, version 0.4.21",
+    manifest36.host_permissions.indexOf("https://doaj.org/*") !== -1 && manifest36.version === "0.4.21");
 
   console.log("== 37. Batch fixes: SJR ultra-fast shared tab, first-tab leak, WoS progress, full-tab progress, WoS button, saved-status, 57/40 (28 Nov 2026) ==");
   // The user ran the v0.4.3 Naqqash batch (65 articles) and
@@ -2966,8 +2971,8 @@ async function main() {
     && /\.mode-highlight\s*\{[^}]*background:\s*#571B1B/.test(css47)
     && /\.mode-tab\.active\s*\{\s*background:\s*transparent;\s*color:\s*#fff;/.test(css47)
     && !/\.mode-tab\s*\{[^}]*#FF5A1F/.test(css47));
-  check("A2: file-choose labels are neutral grey outline pills, links and the retry link are burgundy",
-    /\.file-label\s*\{[^}]*color:\s*#5b6b7a[^}]*border:\s*1px solid #c3cfda/.test(css47)
+  check("A2: file-choose labels are solid navy pills (user-ordered 3 Dec 2026), links and the retry link are burgundy",
+    /\.file-label\s*\{[^}]*color:\s*#fff[^}]*background:\s*#12324f[^}]*border:\s*1px solid #12324f/.test(css47)
     && !/\.file-label\s*\{[^}]*#FF5A1F/.test(css47)
     && /\.result a\s*\{\s*color:\s*#571B1B/.test(css47)
     && /\.linklike\s*\{[^}]*color:\s*#571B1B/.test(css47));
@@ -3516,8 +3521,8 @@ async function main() {
     && stopSeg51.indexOf("shouldStop: () => batchStopRequested") !== -1);
   check("51: the finished branch passes the same live check",
     finishSeg51.indexOf("shouldStop: () => batchStopRequested") !== -1);
-  check("51: the problems-list re-check and the manual re-check pass no stop check",
-    (popupJs51.match(/fetchBatchWoSCategories\(\);/g) || []).length === 2
+  check("51: the problems-list re-check, the manual re-check and the manual fix pass no stop check",
+    (popupJs51.match(/fetchBatchWoSCategories\(\);/g) || []).length === 3
     && popupJs51.indexOf("const wos = await fetchBatchWoSCategories();") !== -1);
   // Start a new batch winds the running pass down too.
   const newSeg51 = popupJs51.slice(popupJs51.indexOf("batchNewBtn.addEventListener"), popupJs51.indexOf("batchStopBtn.addEventListener"));
@@ -3955,6 +3960,254 @@ async function main() {
   check("54: no em or en dashes in the new strings",
     newStrings54.indexOf("—") === -1 && newStrings54.indexOf("–") === -1
     && recoverSlice54.indexOf("—") === -1 && recoverSlice54.indexOf("–") === -1);
+
+  console.log("== 55. Manual fix for DOI-less problem rows: rank by journal and year (3 Dec 2026) ==");
+  // DOI-less rows can never be fixed by Paste DOI, but the row
+  // already carries journal + year, and the quartile only needs
+  // those. The fix matches the journal name exactly (after
+  // normalisation) against the stored data to get the ISSNs,
+  // then runs the same rank lookup and WoS pass as a DOI-fixed
+  // row. A near match is never used.
+  const DATA55 = require("../jcr.js");
+  const popupJs55 = fs.readFileSync(path.join(DIR, "..", "popup.js"), "utf8");
+  function extractFn55(src, marker) {
+    const start = src.indexOf(marker);
+    if (start === -1) return null;
+    let i = src.indexOf("{", start);
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === "{") depth++;
+      else if (src[j] === "}") { depth--; if (depth === 0) return src.slice(start, j + 1); }
+    }
+    return null;
+  }
+
+  // --- Pure matcher ---
+  check("55: normaliseJournalTitle folds case, punctuation, ampersand and whitespace",
+    DATA55.normaliseJournalTitle("Journal of Animal & Plant Sciences.") === "journal of animal and plant sciences"
+    && DATA55.normaliseJournalTitle("  Frontiers   in Sustainable Food Systems ") === "frontiers in sustainable food systems"
+    && DATA55.normaliseJournalTitle("") === "");
+  const phytoRows55 = [{ journal: "Phytotherapy Research", issn: "0951418X" }];
+  check("55: Phytopharmacology Research Journal does not match Phytotherapy Research",
+    DATA55.matchJournalTitles(phytoRows55, "Phytopharmacology Research Journal").status === "none");
+  const rjbtRows55 = [{ journal: "Research Journal of Biotechnology", issn: "09736263" }];
+  check("55: Journal of Biotech Research does not match Research Journal of Biotechnology",
+    DATA55.matchJournalTitles(rjbtRows55, "Journal of Biotech Research").status === "none");
+  const japsRows55 = [
+    { journal: "Journal of Animal and Plant Sciences", issn: "10187081" },
+    { journal: "Journal of Animal and Plant Sciences", issn: "23098694" },
+  ];
+  const japsMatch55 = DATA55.matchJournalTitles(japsRows55, "journal of animal & plant sciences");
+  check("55: one journal with print and online ISSNs returns both ISSNs",
+    japsMatch55.status === "one" && eq(japsMatch55.issns, ["10187081", "23098694"]));
+  const manyRows55 = [
+    { journal: "Journal of Test Research", issn: "11111111" },
+    { journal: "Journal of Test-Research", issn: "22222222" },
+  ];
+  check("55: same normalised title with different loose titles is many",
+    DATA55.matchJournalTitles(manyRows55, "Journal of Test Research").status === "many");
+  check("55: no rows is none, and a row without an ISSN cannot match",
+    DATA55.matchJournalTitles([], "Nature").status === "none"
+    && DATA55.matchJournalTitles([{ journal: "Nature", issn: "" }], "Nature").status === "none");
+
+  // --- Store-level title matching (MemoryStore) ---
+  const store55 = new DATA55.MemoryStore();
+  const sjrText55 = fs.readFileSync(path.join(DIR, "synthetic-sjr.csv"), "utf8");
+  const sjrParsed55 = DATA55.parseSjrText(sjrText55, { fileName: "synthetic-sjr.csv" });
+  await store55.putSjr(sjrParsed55.rows, { fileName: "sjr", rows: sjrParsed55.rows.length });
+  await store55.putSjr([
+    { issn: "10187081", journal: "Journal of Animal and Plant Sciences", year: 2013, quartile: "Q3", sjr: 0.273, categories: "Animal Science and Zoology (Q3)", sourceFile: "synthetic" },
+    { issn: "23098694", journal: "Journal of Animal and Plant Sciences", year: 2013, quartile: "Q3", sjr: 0.273, categories: "Animal Science and Zoology (Q3)", sourceFile: "synthetic" },
+    { issn: "19443285", journal: "Journal of Biotech Research", year: 2021, quartile: "Q4", sjr: 0.155, categories: "Biotechnology (Q4)", sourceFile: "synthetic" },
+    { issn: "0951418X", journal: "Phytotherapy Research", year: 2025, quartile: "Q1", sjr: 1.642, categories: "Pharmacology (Q1)", sourceFile: "synthetic" },
+    { issn: "11111111", journal: "Journal of Test Research", year: 2021, quartile: "Q4", sjr: 0.1, categories: "", sourceFile: "synthetic" },
+    { issn: "22222222", journal: "Journal of Test-Research", year: 2021, quartile: "Q3", sjr: 0.2, categories: "", sourceFile: "synthetic" },
+  ], { fileName: "sjr-extra", rows: 6 });
+  const jcrText55 = fs.readFileSync(path.join(DIR, "synthetic-jcr-category.csv"), "utf8");
+  const jcrParsed55 = DATA55.parseJcrText(jcrText55, { editionYear: 2021, fileName: "synthetic-jcr-category.csv" });
+  await store55.putJcr(jcrParsed55.rows, { fileName: "jcr", editionYear: 2021, rows: jcrParsed55.rows.length });
+  await store55.putSjr([
+    { issn: "09445013", journal: "Microbiological Research", year: 2021, quartile: "Q3", sjr: 1.1, categories: "Microbiology (Q3)", sourceFile: "synthetic" },
+  ], { fileName: "sjr-micres", rows: 1 });
+  await store55.putHec([
+    { issn: "2710222X", journal: "NUST Journal of Natural Sciences", hecCategory: "Y", hecSource: "DOAJ", sourceFile: "DOAJ (automatic)" },
+    { issn: "20724659", journal: "NUST Journal of Natural Sciences", hecCategory: "Y", hecSource: "DOAJ", sourceFile: "DOAJ (automatic)" },
+  ], { fileName: "DOAJ (automatic)", rows: 2 });
+  await store55.putMjl([
+    { issn: "12345678", journal: "Journal of Unranked Studies", year: null, quartile: "", jif: null, wosIndex: "", wosCategory: "", category: "", sourceFile: "synthetic", notIndexed: true },
+  ], { fileName: "mjl-notindexed", rows: 1 });
+  const fsfs55 = await store55.findJournalByTitle(2021, "Frontiers in Sustainable Food Systems");
+  check("55: SJR title match returns the one journal and its ISSN",
+    fsfs55.status === "one" && eq(fsfs55.issns, ["2571581X"]));
+  const nature55 = await store55.findJournalByTitle(2015, "Nature");
+  const natureRank55 = await store55.getRank(nature55.issns, 2015);
+  check("55: the matched ISSNs rank SJR Q1 for the row year",
+    nature55.status === "one" && eq(nature55.issns, ["00280836"])
+    && natureRank55 && natureRank55.source === "SJR" && natureRank55.quartile === "Q1");
+  check("55: the year filter holds, same journal another year is none",
+    (await store55.findJournalByTitle(2022, "Frontiers in Sustainable Food Systems")).status === "none");
+  const japsStore55 = await store55.findJournalByTitle(2013, "Journal of Animal and Plant Sciences");
+  check("55: JAPS 2013 matches with both ISSNs",
+    japsStore55.status === "one" && eq(japsStore55.issns, ["10187081", "23098694"]));
+  const japsRank55 = await store55.getRank(japsStore55.issns, 2013);
+  check("55: JAPS 2013 ranks SJR Q3",
+    japsRank55 && japsRank55.source === "SJR" && japsRank55.quartile === "Q3");
+  const micres55 = await store55.findJournalByTitle(2021, "Microbiological Research");
+  const micresRank55 = await store55.getRank(micres55.issns, 2021);
+  check("55: fallback order unchanged, JCR beats SJR for the same ISSN and year",
+    micres55.status === "one" && micresRank55 && micresRank55.source === "JCR" && micresRank55.quartile === "Q2");
+  const nust55 = await store55.findJournalByTitle(2023, "NUST Journal of Natural Sciences");
+  check("55: NUST matches through the HEC store with both ISSNs",
+    nust55.status === "one" && eq(nust55.issns, ["2710222X", "20724659"]));
+  const nustRank55 = await store55.getRank(nust55.issns, 2023);
+  check("55: NUST 2023 reads HEC Y, no quartile, no WoS category",
+    nustRank55 && nustRank55.source === "none" && nustRank55.hecCategory === "Y" && !nustRank55.wosCategory);
+  check("55: Phytopharmacology does not match Phytotherapy Research in the store",
+    (await store55.findJournalByTitle(2025, "Phytopharmacology Research Journal")).status === "none");
+  const jbr55 = await store55.findJournalByTitle(2021, "Journal of Biotech Research");
+  check("55: Journal of Biotech Research matches, Research Journal of Biotechnology does not",
+    jbr55.status === "one" && eq(jbr55.issns, ["19443285"])
+    && (await store55.findJournalByTitle(2021, "Research Journal of Biotechnology")).status === "none");
+  check("55: two loose titles for one normalised title is many in the store",
+    (await store55.findJournalByTitle(2021, "Journal of Test Research")).status === "many");
+
+  // --- Functional manual fix (extracted rankProblemRowByJournal,
+  // real batchRowToResult and real fetchBatchWoSCategories; the
+  // MJL/HEC legs answer no-background in Node, so the pass
+  // degrades to the store answer plus the honest note).
+  global.DATA = DATA55;
+  global.getStore = () => store55;
+  global.safeGetRank = async (issns, year) => store55.getRank(issns, year);
+  global.ensureSjrYear = async () => ({ state: "ready", year: 2013 });
+  global.sjrYearCoveredNow = async () => true;
+  global.batchRowToResult = eval("(" + extractFn55(popupJs55, "function batchRowToResult(row, found, rank, note, sjrState) {") + ")");
+  global.sendBackgroundMessage = eval("(" + extractFn55(popupJs55, "function sendBackgroundMessage(message, timeoutMs) {") + ")");
+  global.sleep = eval("(" + extractFn55(popupJs55, "function sleep(ms) {") + ")");
+  global.fetchMjlCategory = eval("(" + extractFn55(popupJs55, "async function fetchMjlCategory(issns, journal) {") + ")");
+  global.fetchHecCategory = eval("(" + extractFn55(popupJs55, "async function fetchHecCategory(issns, journal) {") + ")");
+  global.fetchBatchWoSCategories = eval("(" + extractFn55(popupJs55, "async function fetchBatchWoSCategories(onProgress, opts) {") + ")");
+  let refreshCalls55 = 0;
+  let renderCalls55 = 0;
+  global.refreshImportStatus = () => { refreshCalls55++; };
+  global.renderBatchProblems = () => { renderCalls55++; };
+  const rankByJournal55 = eval("(" + extractFn55(popupJs55, "async function rankProblemRowByJournal(index, statusEl) {") + ")");
+  if (rankByJournal55 && global.batchRowToResult && global.fetchBatchWoSCategories) {
+    // JAPS 2013: matched in SJR, ranks Q3, leaves the list.
+    global.batchFileRows = [{ title: "Determining critical weed competition periods for black seed", journal: "Journal of Animal and Plant Sciences", year: 2013, doi: "", issn: "" }];
+    global.batchResults = [{ status: "not-found", title: "Determining critical weed competition periods for black seed", journal: "Journal of Animal and Plant Sciences", year: "2013", issn: "", issns: [], doi: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Not found — no title match", notFoundKind: "no-title-match", wosChecked: false, sjrState: "" }];
+    const statusA55 = { textContent: "" };
+    refreshCalls55 = 0; renderCalls55 = 0;
+    await rankByJournal55(0, statusA55);
+    const fixedA55 = global.batchResults[0];
+    check("55: JAPS 2013 manual fix finds SJR Q3 with both ISSNs and the plain note",
+      fixedA55.status === "found" && fixedA55.rank.source === "SJR" && fixedA55.rank.quartile === "Q3"
+      && fixedA55.issns.indexOf("10187081") !== -1 && fixedA55.issns.indexOf("23098694") !== -1
+      && fixedA55.note === "Rank by journal and year" && fixedA55.issn === "1018-7081");
+    check("55: the fixed row leaves the problems list and the WoS pass ran",
+      DATA55.batchProblemRows(global.batchResults).length === 0 && refreshCalls55 === 1 && renderCalls55 === 1);
+    // Journal of Unranked Studies: matched in the MJL store as
+    // not-indexed, so no rank anywhere; the honest not-ranked
+    // note lands and the row leaves the list.
+    global.batchFileRows = [{ title: "An unranked study", journal: "Journal of Unranked Studies", year: 2025, doi: "", issn: "" }];
+    global.batchResults = [{ status: "not-found", title: "An unranked study", journal: "Journal of Unranked Studies", year: "2025", issn: "", issns: [], doi: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Not found — no title match", notFoundKind: "no-title-match", wosChecked: false, sjrState: "" }];
+    const statusB55 = { textContent: "" };
+    refreshCalls55 = 0; renderCalls55 = 0;
+    await rankByJournal55(0, statusB55);
+    const fixedB55 = global.batchResults[0];
+    check("55: matched-but-unranked journal records not ranked and leaves the list",
+      fixedB55.status === "found" && fixedB55.rank.source === "none" && !fixedB55.rank.wosCategory && !fixedB55.rank.hecCategory
+      && fixedB55.note === "Rank by journal and year. Not ranked (not in WoS or Scopus)"
+      && DATA55.batchProblemRows(global.batchResults).length === 0);
+    // No match at all: the row stays, with the plain message,
+    // and nothing is re-rendered away.
+    global.batchFileRows = [{ title: "Some unknown article", journal: "Journal of Nowhere", year: 2024, doi: "", issn: "" }];
+    global.batchResults = [{ status: "not-found", title: "Some unknown article", journal: "Journal of Nowhere", year: "2024", issn: "", issns: [], doi: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Not found — no title match", notFoundKind: "no-title-match", wosChecked: false, sjrState: "" }];
+    const statusC55 = { textContent: "" };
+    renderCalls55 = 0;
+    await rankByJournal55(0, statusC55);
+    check("55: no match stays in the list with the plain message",
+      global.batchResults[0].status === "not-found" && statusC55.textContent === "No matching journal in the stored data."
+      && DATA55.batchProblemRows(global.batchResults).length === 1 && renderCalls55 === 0);
+    // More than one journal: same message, row stays.
+    global.batchFileRows = [{ title: "Test article", journal: "Journal of Test Research", year: 2021, doi: "", issn: "" }];
+    global.batchResults = [{ status: "not-found", title: "Test article", journal: "Journal of Test Research", year: "2021", issn: "", issns: [], doi: "", rank: { source: "none", quartile: "", jif: null, wosCategory: "" }, note: "Not found — no title match", notFoundKind: "no-title-match", wosChecked: false, sjrState: "" }];
+    const statusD55 = { textContent: "" };
+    await rankByJournal55(0, statusD55);
+    check("55: more than one journal stays in the list with the plain message",
+      global.batchResults[0].status === "not-found" && statusD55.textContent === "More than one journal matches that name, check the journal name."
+      && DATA55.batchProblemRows(global.batchResults).length === 1);
+  } else {
+    check("55: rankProblemRowByJournal and its helpers are extractable from popup.js", false);
+  }
+
+  // --- Wiring (source text, the established pattern for
+  // handlers the Node harness cannot click) ---
+  const renderSeg55 = popupJs55.slice(popupJs55.indexOf("function renderBatchProblems(results) {"), popupJs55.indexOf("// Resolve the text pasted into a problem row"));
+  check("55: each problem row has a Rank by journal and year button wired to the manual fix",
+    renderSeg55.indexOf('manualBtn.textContent = "Rank by journal and year";') !== -1
+    && renderSeg55.indexOf("await rankProblemRowByJournal(p.index, status);") !== -1
+    && renderSeg55.indexOf("rowEl.appendChild(manualBtn);") !== -1);
+  const manualSeg55 = popupJs55.slice(popupJs55.indexOf("async function rankProblemRowByJournal(index, statusEl) {"), popupJs55.indexOf("// ---- Batch live state"));
+  check("55: the manual fix matches by title, ranks by ISSN, and runs the same WoS pass as a DOI fix",
+    manualSeg55.indexOf("await getStore().findJournalByTitle(yearNum, journal)") !== -1
+    && manualSeg55.indexOf("let rank = await safeGetRank(issns, yearNum);") !== -1
+    && manualSeg55.indexOf("DATA.resolveBatchSjrRank(safeGetRank, ensureSjrYear, new Map(), issns, yearNum, rank, sjrYearCoveredNow)") !== -1
+    && manualSeg55.indexOf("batchRowToResult(row || { title: title, journal: journal, year: year, doi: \"\" }, found, rank, found.resolvedBy, sjrState)") !== -1
+    && manualSeg55.indexOf("await fetchBatchWoSCategories();") !== -1
+    && manualSeg55.indexOf("renderBatchProblems(batchResults);") !== -1);
+  check("55: no match and many both stop with the plain message and no re-render",
+    manualSeg55.indexOf('statusEl.textContent = "No matching journal in the stored data.";') !== -1
+    && manualSeg55.indexOf('statusEl.textContent = "More than one journal matches that name, check the journal name.";') !== -1);
+
+  // No dashes in the new strings.
+  const newStrings55 = "Rank by journal and year|Matching journal…|Checking…|Found. Checking WoS category…|This row has no journal name or year to rank by.|No matching journal in the stored data.|More than one journal matches that name, check the journal name.";
+  const manualSlice55 = popupJs55.slice(popupJs55.indexOf("async function rankProblemRowByJournal(index, statusEl) {"), popupJs55.indexOf("// ---- Batch live state"));
+  check("55: no em or en dashes in the new strings",
+    newStrings55.indexOf("—") === -1 && newStrings55.indexOf("–") === -1
+    && manualSlice55.indexOf("—") === -1 && manualSlice55.indexOf("–") === -1);
+
+  console.log("== 56. Lucide icons, navy Choose buttons, settled typography (3 Dec 2026) ==");
+  // The user rejected the text-glyph arrow on the Choose
+  // buttons and asked for real icons from a dev icon pack.
+  // Lucide (ISC) won over Phosphor: a true outline pack, one
+  // weight, one grid, currentColor throughout. 25 inline SVGs
+  // in the markup, 5 more as data-URI backgrounds on the
+  // buttons whose label JS rewrites on every state change.
+  // The navy Choose pill is the user-ordered base (3 Dec
+  // 2026); the grey A2 pill is gone for good. Typography is
+  // one pairing, Anton display plus system-ui body, on a
+  // settled size scale.
+  check("56: 25 inline Lucide icons in the panel, all currentColor",
+    (panelHtml.match(/<svg class="icon"/g) || []).length === 25
+    && panelHtml.indexOf('stroke="currentColor"') !== -1);
+  check("56: all five Choose labels carry the Lucide upload icon",
+    (panelHtml.match(/<label class="file-label"/g) || []).length === 5
+    && panelHtml.indexOf('for="batch-file"><svg class="icon"') !== -1
+    && panelHtml.indexOf('for="jcr-file"><svg class="icon"') !== -1
+    && panelHtml.indexOf('for="sjr-file"><svg class="icon"') !== -1
+    && panelHtml.indexOf('for="mjl-file"><svg class="icon"') !== -1
+    && panelHtml.indexOf('for="hec-file"><svg class="icon"') !== -1);
+  check("56: no text-glyph arrow left; the old file-label ::before rule is gone",
+    css.indexOf('"↑"') === -1 && css.indexOf(".file-label::before") === -1);
+  check("56: the five JS-rewritten buttons carry Lucide icons as data-URI backgrounds",
+    (css.match(/data:image\/svg\+xml/g) || []).length === 5
+    && css.indexOf("#lookup::before") !== -1 && css.indexOf("#batch-run::before") !== -1
+    && css.indexOf("#batch-stop::before") !== -1 && css.indexOf("#copy-result::before") !== -1
+    && css.indexOf("#jcr-import::before") !== -1);
+  check("56: exactly two flame gradients in the sheet",
+    (css.match(/linear-gradient\(135deg, #FF9500/g) || []).length === 2);
+  check("56: typography is one pairing, Anton display plus system-ui body",
+    (css.match(/font-family:[^;]+;/g) || []).every((d) => /Anton|system-ui/.test(d)));
+  check("56: footer and source pills sit on the 12px small-print floor",
+    /\.foot\s*\{[^}]*color:\s*#5b6b7a[^}]*font-size:\s*12px/.test(css)
+    && /\.source\s*\{[^}]*font-size:\s*12px/.test(css));
+  check("56: file-name chip is a soft dashed pill",
+    /\.file-name\s*\{[^}]*border:\s*1px dashed/.test(css));
+  check("56: buttons and links have a visible focus ring",
+    css.indexOf("button:focus-visible, a:focus-visible") !== -1);
+  const iconComment56 = css.slice(css.indexOf("/* Icons, focus and small layout fixes"), css.indexOf("*/", css.indexOf("/* Icons, focus and small layout fixes")) + 2);
+  check("56: no em or en dashes in the new icon comment",
+    iconComment56.indexOf("—") === -1 && iconComment56.indexOf("–") === -1);
 
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
   if (failures.length) console.log("Failures:\n - " + failures.join("\n - "));
