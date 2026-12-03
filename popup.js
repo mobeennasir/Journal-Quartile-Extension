@@ -3435,7 +3435,7 @@ if (batchMjlBtn) {
 // baked SHA. That is the steady state after a fresh pull:
 // the only newer commit is the push that carried this code,
 // or the SHA-bump commit itself.
-const UPDATE_KNOWN_SHA = "01152e83fe69924f855c82d896206edbd504e27c";
+const UPDATE_KNOWN_SHA = "8f61b91c1be71b4f8d7e1a17f5ff8ca3645bdff0";
 const UPDATE_REPO_URL = "https://github.com/mobeennasir/Journal-Quartile-Extension";
 const UPDATE_COMMITS_URL = "https://api.github.com/repos/mobeennasir/Journal-Quartile-Extension/commits?per_page=1";
 const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
